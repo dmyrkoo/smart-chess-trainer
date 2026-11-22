@@ -1770,3 +1770,29 @@ main {
     height: 240px;
   }
 }
+
+/* Accessibility & Web Design Guidelines enhancements */
+.stats strong,
+.game-result,
+.move-list,
+.replay-controls,
+.eval-bar,
+.rank,
+.file {
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

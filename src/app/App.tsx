@@ -414,6 +414,9 @@ export function App() {
                     PGN партії (UC-01, до 10 МБ)
                   </div>
                   <textarea
+                    name="pgn"
+                    autoComplete="off"
+                    spellCheck={false}
                     style={{
                       width: '100%',
                       minHeight: '120px',
@@ -425,7 +428,7 @@ export function App() {
                       resize: 'vertical',
                       background: '#f6f7ef',
                     }}
-                    placeholder="Вставте PGN тут..."
+                    placeholder="Вставте PGN тут…"
                     value={pgnText}
                     onChange={(e) => setPgnText(e.target.value)}
                   />
@@ -653,7 +656,7 @@ export function App() {
                     )
                   ) : (
                     <div className="empty-moves">
-                      <span>Завантаження...</span>
+                      <span>Завантаження…</span>
                     </div>
                   )}
                 </div>
@@ -716,6 +719,9 @@ export function App() {
                     FEN позиції (UC-02, до 255 символів)
                   </div>
                   <input
+                    name="fen"
+                    autoComplete="off"
+                    spellCheck={false}
                     style={{
                       width: '100%',
                       border: '1px solid var(--line)',
@@ -944,6 +950,9 @@ export function App() {
                       <div className="control-label">Прив'язати нового учня (UC-07)</div>
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <input
+                          name="studentId"
+                          autoComplete="off"
+                          spellCheck={false}
                           style={{
                             flex: 1,
                             border: '1px solid var(--line)',
@@ -952,7 +961,7 @@ export function App() {
                             fontSize: '12px',
                             background: '#f6f7ef',
                           }}
-                          placeholder="Введіть ID учня..."
+                          placeholder="Введіть ID учня…"
                           value={newStudentId}
                           onChange={(e) => setNewStudentId(e.target.value)}
                         />
