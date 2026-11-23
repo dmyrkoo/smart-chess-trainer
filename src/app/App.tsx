@@ -356,13 +356,15 @@ export function App() {
               fen={boardFen}
               pgn=""
               orientation={
-                selectedGame?.owner_color === 'b'
-                  ? 'b'
-                  : currentPuzzle
-                    ? ((currentPuzzle.fen.split(' ')[1] === 'w'
-                        ? 'w'
-                        : 'b') as Color)
-                    : 'w'
+                panel === 'import'
+                  ? importColor
+                  : selectedGame?.owner_color === 'b'
+                    ? 'b'
+                    : currentPuzzle
+                      ? ((currentPuzzle.fen.split(' ')[1] === 'w'
+                          ? 'w'
+                          : 'b') as Color)
+                      : 'w'
               }
               turn={(boardFen.split(' ')[1] || 'w') as Color}
               enabled={!!currentPuzzle && !puzzleAnswer}

@@ -408,11 +408,20 @@ app.use('/api/*', async (c, next) => {
   c.header('Cache-Control', 'private, no-store')
   if (!c.env.DB || !c.env.APP_ORIGIN)
     return c.json({ error: 'Базу даних не підключено.' }, 503)
-  if (
-    c.req.method !== 'GET' &&
-    !isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN)
-  )
-    return c.json({ error: 'Міжсайтовий запит відхилено.' }, 403)
+  if (c.req.method !== 'GET') {
+    const origin = c.req.header('origin')
+    const allowed =
+      isSameOriginRequest(c.req.raw, c.env.APP_ORIGIN) ||
+      (origin &&
+        (origin === c.env.APP_ORIGIN ||
+          origin === 'http://localhost:5184' ||
+          origin === 'http://127.0.0.1:5184' ||
+          origin === 'http://localhost:5173' ||
+          origin === 'http://127.0.0.1:5173'))
+    if (!allowed) {
+      return c.json({ error: 'Міжсайтовий запит відхилено.' }, 403)
+    }
+  }
   if (
     c.req.method !== 'GET' &&
     c.req.path !== '/api/session' &&
