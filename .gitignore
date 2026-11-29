@@ -8,3 +8,11 @@ dist
 !.dev.vars.example
 .DS_Store
 *.log
+__pycache__
+*.pyc
+
+# Local scratch and temp files
+lecture15.txt
+"Лекція 15 Рекомендаційні ситеми.pdf"
+session-*.md
+.idea/

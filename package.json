@@ -8,7 +8,9 @@
     "dev:realtime": "wrangler dev --local -c freebuff-realtime/wrangler.jsonc --inspector-port 9234",
     "build": "vite build && node scripts/postbuild.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/sct.test.ts",
+    "test": "node --test tests/sct.test.ts tests/api.test.ts tests/chess-conformance.test.ts tests/puzzle-conformance.test.ts",
+    "test:e2e": "python tests/e2e/help.spec.py && python tests/e2e/puzzle.spec.py && python tests/e2e/trainer.spec.py && python tests/e2e/analysis.spec.py",
+    "perf": "node scripts/perf-qr01.mjs",
     "seed": "node scripts/seed.mjs"
   },
   "dependencies": {

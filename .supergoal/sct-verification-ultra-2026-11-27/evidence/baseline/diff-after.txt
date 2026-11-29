@@ -1,0 +1,23 @@
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-1.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-2.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-3.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-4.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-5.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-6.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-7.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-8.md       |    2 +-
+ .../sct-p0-p1-fixes-dfc1d2/phases/phase-9.md       |    2 +-
+ README.md                                          |  152 ++-
+ docs/SCT_AI_HANDOFF.md                             |    2 +
+ docs/UI_UX_AUDIT.md                                |    2 +
+ index.html                                         |    2 +-
+ scripts/seed.mjs                                   |   54 +-
+ src/app/Board.tsx                                  |   89 +-
+ src/app/components/GameReviewPanel.tsx             |    6 +-
+ src/shared/classifier.ts                           |    4 +-
+ src/shared/repetition.ts                           |   96 +-
+ src/shared/sct-types.ts                            |   17 +-
+ src/worker/index.ts                                | 1372 +-------------------
+ tests/e2e/help.spec.py                             |    2 +-
+ tests/sct.test.ts                                  |  138 +-
+ 22 files changed, 538 insertions(+), 1416 deletions(-)

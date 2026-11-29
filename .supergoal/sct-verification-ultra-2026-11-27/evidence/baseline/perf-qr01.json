@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "elapsed_ms": 93,
+  "within_5s": true,
+  "immediate_status": "analyzing",
+  "final_status": "complete",
+  "move_count": 87,
+  "positions_total": 88,
+  "positions_evaluated": 88,
+  "puzzle_count": 67,
+  "transitions": [
+    "complete:88/88"
+  ]
+}

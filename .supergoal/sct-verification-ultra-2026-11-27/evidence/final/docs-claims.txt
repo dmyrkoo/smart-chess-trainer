@@ -1,0 +1,20 @@
+README.md:21 > **Важливо:** у проєкті **немає** інтегрованого бінарника Stockfish. Усі оцінки походять із Lichess Cloud або локального Minimax; це явно показано в інтерфейсі.
+README.md:46 - **QR-03**: **доступність 99,5 %** (ціль із `START_HERE_SCT.md`), а не «детермінованість». Оцінка може надходити з різних джерел; джерело фіксується в `position_eval.source`, а кеш гарантує повторюваність для вже оцінених позицій.
+README.md:106 Скрипт генерує детермінований легальний PGN на 87 напівходів, міряє час відповіді імпорту, опитує статус до `complete` та друкує JSON із `elapsed_ms`, `within_5s`, `positions_*`, `puzzle_count`.
+SCT_SELF_TEST_GUIDE.md:46 - [ ] Перевірити джерело оцінки: `Lichess` або `Minimax` (не «Stockfish»)
+SCT_SELF_TEST_GUIDE.md:197 - [ ] Ціль — 99,5 % доступності (з `START_HERE_SCT.md`), не «детермінованість»
+SCT_SELF_TEST_GUIDE.md:293 1. **QR-03** — це ціль доступності 99,5 % зі `START_HERE_SCT.md`, а не «детермінованість». Джерело оцінки фіксується в `position_eval.source`.
+SCT_SELF_TEST_GUIDE.md:294 2. **Адаптер** — Lichess Cloud Evaluation + локальний Minimax fallback. Stockfish не інтегрований.
+docs/SCT_98_ROADMAP.md:13 | Функціональність (UC-01…UC-08) | 23/25 | 25/25 | +2 |
+docs/SCT_98_ROADMAP.md:29 - **Рішення:** інтегрувати Stockfish WASM або віддалений Stockfish-сервіс (UCI), зберегти Lichess Cloud як швидкий кеш.
+docs/SCT_98_ROADMAP.md:130 | 1 | Stockfish WASM + порівняння з еталоном | якість аналізу +2 |
+docs/SCT_98_ROADMAP.md:147 - Інтегрувати кілька рушіїв одночасно: один Stockfish + Lichess-кеш достатньо.
+docs/CHESS_DATASETS.md:74 ### 2.8. Stockfish evaluation fixtures — регресія рушія (P1)
+docs/CHESS_DATASETS.md:76 - **Що це:** набір позицій з еталонними оцінками Stockfish на фіксованій глибині.
+docs/CHESS_DATASETS.md:77 - **Ліцензія:** Stockfish — GPLv3; **не включати бінарник у пропрієтарний продукт** без дотримання GPL. Для тестів можна використовувати окремий сервіс або WASM із дотриманням ліцензії.
+docs/CHESS_DATASETS.md:78 - **Використання:** порівняння Minimax/Stockfish, контроль регресій.
+docs/CHESS_DATASETS.md:90 | Еталон оцінок | 100–300 позицій | Stockfish (окремий сервіс) | GPLv3 |
+docs/CHESS_DATASETS.md:145 - **Stockfish GPLv3** — якщо інтегрувати бінарник, продукт має відповідати GPL; для курсового простіше тримати Stockfish як зовнішній сервіс.
+docs/CHESS_DATASETS.md:158 4. Stockfish як зовнішній сервіс — якість аналізу.
+docs/SCT_VERIFICATION_REPORT.md:69 - Виправлено застарілий підпис «Lichess Cloud + Stockfish» → «Lichess Cloud + Minimax».
+docs/SCT_VERIFICATION_REPORT.md:125 - QR-03 — це **ціль доступності 99,5 %**, а не «детермінованість». Джерело кожної оцінки фіксується в `position_eval.source`.

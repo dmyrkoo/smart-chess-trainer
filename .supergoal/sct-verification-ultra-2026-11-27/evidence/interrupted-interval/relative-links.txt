@@ -1,0 +1,11 @@
+present | README.md | docs/SCT_VERIFICATION_REPORT.md
+present | README.md | docs/SCT_VERIFICATION_REPORT.md
+present | README.md | docs/SCT_VERIFICATION_REPORT.md
+present | README.md | SCT_SELF_TEST_GUIDE.md
+present | README.md | docs/SCT_AI_HANDOFF.md
+present | SCT_SELF_TEST_GUIDE.md | docs/SCT_VERIFICATION_REPORT.md
+present | CODE_QUALITY_REVIEW.md | docs/SCT_VERIFICATION_REPORT.md
+present | docs\UI_UX_AUDIT.md | SCT_VERIFICATION_REPORT.md
+present | docs\SCT_AI_HANDOFF.md | SCT_VERIFICATION_REPORT.md
+present | .supergoal\sct-mvp\STATE.md | ../sct-p0-p1-fixes-dfc1d2/STATE.md
+present | .supergoal\sct-mvp\STATE.md | ../../docs/SCT_VERIFICATION_REPORT.md

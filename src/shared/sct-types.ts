@@ -68,6 +68,7 @@ export interface PositionEval {
   eval_cp: number | null
   best_move: string | null
   depth: number | null
+  source?: 'lichess' | 'stockfish' | 'minimax' | null
   status: EvalStatus
   evaluated_at: number | null
 }
@@ -98,8 +99,13 @@ export interface PuzzleAttempt {
   user_id: string
   answer: string
   is_correct: number // 0 | 1 (D1/SQLite boolean)
+  kind?: 'answer' | 'rating'
   next_review_at: number | null
   attempt_at: number
+  algorithm?: 'leitner' | 'sm2'
+  ease_factor?: number
+  repetitions?: number
+  interval_days?: number
 }
 
 // ── API payloads ────────────────────────────────────────────────
@@ -141,13 +147,21 @@ export interface PuzzleView {
   id: string
   fen: string
   correct_move?: string
+  solution_length?: number
   difficulty: number
+  /** `analysis` puzzles come from a game; `book` puzzles come from a PGN book. */
+  origin?: 'analysis' | 'book'
+  title?: string | null
+  theme?: string | null
   solved: boolean
   attempts: number
   next_review_at: number | null
-  game_id: string
-  half_move: number
+  game_id: string | null
+  half_move: number | null
   category: MoveCategory
+  ease_factor?: number
+  repetitions?: number
+  interval_days?: number
 }
 
 /** Trainer progress for a student (UC-07, FR-14) */

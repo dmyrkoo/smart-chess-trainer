@@ -10,6 +10,7 @@ const names = {
   q: 'queen',
   k: 'king',
 }
+
 type Drag = {
   from: Square
   x: number
@@ -18,12 +19,15 @@ type Drag = {
   startX: number
   startY: number
 }
+
 export function Board({
   fen,
   pgn,
   orientation,
   turn,
   enabled,
+  bestMove,
+  showBestMove = true,
   onMove,
 }: {
   fen: string
@@ -31,6 +35,8 @@ export function Board({
   orientation: Color
   turn: Color
   enabled: boolean
+  bestMove?: string | null
+  showBestMove?: boolean
   onMove: (from: Square, to: Square, promotion?: string) => void
 }) {
   const [selection, setSelection] = useState<Square | null>(null)
@@ -41,11 +47,12 @@ export function Board({
   } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const chess = useMemo(() => new Chess(fen), [fen])
+
   const positions = useMemo(() => {
     // Give pieces stable identities across moves, captures, castling and promotion
     // so CSS interpolates positions instead of replacing the board's DOM.
-    const replay = new Chess(),
-      ids = new Map<Square, string>()
+    const replay = new Chess()
+    const ids = new Map<Square, string>()
     replay
       .board()
       .flat()
@@ -76,23 +83,28 @@ export function Board({
       .filter((p) => p !== null)
       .map((p) => ({ ...p, id: ids.get(p.square) ?? p.square }))
   }, [chess, pgn])
+
   const history = useMemo(() => {
     const game = new Chess()
     if (pgn) game.loadPgn(pgn)
     return game.history({ verbose: true }).at(-1)
   }, [pgn])
+
   const squares = Array.from(
     { length: 64 },
     (_, i) =>
       `${'abcdefgh'[orientation === 'w' ? i % 8 : 7 - (i % 8)]}${orientation === 'w' ? 8 - Math.floor(i / 8) : 1 + Math.floor(i / 8)}` as Square,
   )
+
   const selected =
     selection && chess.get(selection)?.color === turn && enabled
       ? selection
       : null
+
   const legal = selected
     ? chess.moves({ square: selected, verbose: true }).map((m) => m.to)
     : []
+
   const coordinate = (square: Square) => {
     const file = square.charCodeAt(0) - 97,
       rank = Number(square[1]) - 1
@@ -101,6 +113,34 @@ export function Board({
       y: orientation === 'w' ? 7 - rank : rank,
     }
   }
+
+  // Best move arrow calculation
+  const bestMoveArrow = useMemo(() => {
+    if (!showBestMove || !bestMove || bestMove.length < 4) return null
+    const from = bestMove.slice(0, 2) as Square
+    const to = bestMove.slice(2, 4) as Square
+    if (!squares.includes(from) || !squares.includes(to)) return null
+
+    const c1 = coordinate(from)
+    const c2 = coordinate(to)
+    const x1 = c1.x * 100 + 50
+    const y1 = c1.y * 100 + 50
+    const x2 = c2.x * 100 + 50
+    const y2 = c2.y * 100 + 50
+
+    const dx = x2 - x1
+    const dy = y2 - y1
+    const len = Math.hypot(dx, dy)
+    if (len === 0) return null
+
+    // Stop arrow before square center to let arrowhead sit comfortably
+    const offset = 26
+    const endX = x2 - (dx / len) * offset
+    const endY = y2 - (dy / len) * offset
+
+    return { x1, y1, endX, endY, toX: x2, toY: y2, from, to }
+  }, [bestMove, showBestMove, orientation, squares])
+
   const submit = (from: Square, to: Square) => {
     if (!enabled) return
     const moves = chess
@@ -111,6 +151,7 @@ export function Board({
     if (moves.some((m) => m.promotion)) setPromotion({ from, to })
     else onMove(from, to)
   }
+
   const select = (square: Square) => {
     if (selected && legal.includes(square)) {
       submit(selected, square)
@@ -118,6 +159,7 @@ export function Board({
     }
     setSelection(chess.get(square)?.color === turn && enabled ? square : null)
   }
+
   const atPointer = (x: number, y: number) => {
     const rect = root.current!.getBoundingClientRect()
     const col = Math.floor(((x - rect.left) / rect.width) * 8),
@@ -126,6 +168,7 @@ export function Board({
       ? squares[row * 8 + col]
       : null
   }
+
   return (
     <div className="board-frame">
       <div
@@ -161,10 +204,11 @@ export function Board({
           const p = chess.get(square),
             light = (square.charCodeAt(0) + Number(square[1])) % 2 === 1
           const last = history?.from === square || history?.to === square
+          const isBestTarget = bestMoveArrow?.to === square
           return (
             <button
               key={square}
-              className={`square ${light ? 'light' : 'dark'} ${last ? 'last-move' : ''} ${selected === square ? 'selected' : ''} ${p?.type === 'k' && p.color === chess.turn() && chess.inCheck() ? 'in-check' : ''}`}
+              className={`square ${light ? 'light' : 'dark'} ${last ? 'last-move' : ''} ${selected === square ? 'selected' : ''} ${isBestTarget ? 'best-move-target' : ''} ${p?.type === 'k' && p.color === chess.turn() && chess.inCheck() ? 'in-check' : ''}`}
               aria-label={`${square}${p ? ` ${p.color === 'w' ? 'White' : 'Black'} ${names[p.type]}` : ''}`}
               aria-pressed={selected === square}
               onPointerDown={(event) => {
@@ -193,6 +237,44 @@ export function Board({
             </button>
           )
         })}
+
+        {/* SVG Best Move Arrow Layer */}
+        {bestMoveArrow && (
+          <svg
+            className="board-arrows-layer"
+            viewBox="0 0 800 800"
+            aria-hidden="true"
+          >
+            <defs>
+              <marker
+                id="best-move-marker"
+                markerWidth="8"
+                markerHeight="8"
+                refX="5"
+                refY="4"
+                orient="auto"
+              >
+                <polygon
+                  points="1 1, 7 4, 1 7"
+                  fill="#10b981"
+                  opacity="0.9"
+                />
+              </marker>
+            </defs>
+            <line
+              x1={bestMoveArrow.x1}
+              y1={bestMoveArrow.y1}
+              x2={bestMoveArrow.endX}
+              y2={bestMoveArrow.endY}
+              stroke="#10b981"
+              strokeWidth="16"
+              strokeLinecap="round"
+              opacity="0.85"
+              markerEnd="url(#best-move-marker)"
+            />
+          </svg>
+        )}
+
         <div className="pieces-layer">
           {positions.map((p) => {
             const pos = coordinate(p.square),
@@ -214,6 +296,7 @@ export function Board({
             )
           })}
         </div>
+
         {promotion && (
           <div
             className="promotion-backdrop"

@@ -1,0 +1,43 @@
+.supergoal\sct-mvp\STATE.md:29:| 5 | `npm run typecheck` (0 errors) & `npm test` (25/25) | done |
+CODE_QUALITY_REVIEW.md:3:> **ІСТОРИЧНИЙ ДОКУМЕНТ (аудит від 23.11.2026).** Цифри «17/17 тестів» і висновки нижче описують стан до P0/P1-ремедіації та **не є поточними**. Актуальний стан і вимірювання: [`docs/SCT_VERIFICATION_REPORT.md`](docs/SCT_VERIFICATION_REPORT.md).
+CODE_QUALITY_REVIEW.md:8:**Статус проходження тестів:** 17/17 тестів PASS, `tsc --noEmit` 0 помилок, `vite build` 100% успішно.  
+CODE_QUALITY_REVIEW.md:81:- **Чому це добре:** Повна відсутність сторонніх C++/WASM залежностей, детермінований розрахунок матеріального балансу, позиційний бонус центру та просування пішаків, 1-ply пошук найкращого ходу.
+CODE_QUALITY_REVIEW.md:83:- **QR-03 (Детермінованість):** Виконується на 100%.
+SCT_SELF_TEST_GUIDE.md:44:- [ ] Перевірити джерело оцінки: `Lichess` або `Minimax` (не «Stockfish»)
+SCT_SELF_TEST_GUIDE.md:195:- [ ] Ціль — 99,5 % доступності (з `START_HERE_SCT.md`), не «детермінованість»
+SCT_SELF_TEST_GUIDE.md:243:Очікується: **63/63 PASS, 20 suite, 0 fail** (станом на 26.11.2026).
+SCT_SELF_TEST_GUIDE.md:291:1. **QR-03** — це ціль доступності 99,5 % зі `START_HERE_SCT.md`, а не «детермінованість». Джерело оцінки фіксується в `position_eval.source`.
+SCT_SELF_TEST_GUIDE.md:292:2. **Адаптер** — Lichess Cloud Evaluation + локальний Minimax fallback. Stockfish не інтегрований.
+docs\SCT_98_ROADMAP.md:11:| Функціональність (UC-01…UC-08) | 23/25 | 25/25 | +2 |
+docs\SCT_98_ROADMAP.md:27:- **Рішення:** інтегрувати Stockfish WASM або віддалений Stockfish-сервіс (UCI), зберегти Lichess Cloud як швидкий кеш.
+docs\SCT_98_ROADMAP.md:128:| 1 | Stockfish WASM + порівняння з еталоном | якість аналізу +2 |
+docs\SCT_98_ROADMAP.md:145:- Інтегрувати кілька рушіїв одночасно: один Stockfish + Lichess-кеш достатньо.
+docs\SCT_VERIFICATION_REPORT.md:17:| `npm test` | **63/63** тестів, 20 suite, 0 fail |
+docs\SCT_VERIFICATION_REPORT.md:69:- Виправлено застарілий підпис «Lichess Cloud + Stockfish» → «Lichess Cloud + Minimax».
+docs\SCT_VERIFICATION_REPORT.md:75:`npm test` — 63 тести, 20 suite. Ключові групи:
+docs\SCT_VERIFICATION_REPORT.md:150:- QR-03 — це **ціль доступності 99,5 %**, а не «детермінованість». Джерело кожної оцінки фіксується в `position_eval.source`.
+docs\CHESS_DATASETS.md:72:### 2.8. Stockfish evaluation fixtures — регресія рушія (P1)
+docs\CHESS_DATASETS.md:74:- **Що це:** набір позицій з еталонними оцінками Stockfish на фіксованій глибині.
+docs\CHESS_DATASETS.md:75:- **Ліцензія:** Stockfish — GPLv3; **не включати бінарник у пропрієтарний продукт** без дотримання GPL. Для тестів можна використовувати окремий сервіс або WASM із дотриманням ліцензії.
+docs\CHESS_DATASETS.md:76:- **Використання:** порівняння Minimax/Stockfish, контроль регресій.
+docs\CHESS_DATASETS.md:88:| Еталон оцінок | 100–300 позицій | Stockfish (окремий сервіс) | GPLv3 |
+docs\CHESS_DATASETS.md:143:- **Stockfish GPLv3** — якщо інтегрувати бінарник, продукт має відповідати GPL; для курсового простіше тримати Stockfish як зовнішній сервіс.
+docs\CHESS_DATASETS.md:156:4. Stockfish як зовнішній сервіс — якість аналізу.
+README.md:19:> **Важливо:** у проєкті **немає** інтегрованого бінарника Stockfish. Усі оцінки походять із Lichess Cloud або локального Minimax; це явно показано в інтерфейсі.
+README.md:44:- **QR-03**: **доступність 99,5 %** (ціль із `START_HERE_SCT.md`), а не «детермінованість». Оцінка може надходити з різних джерел; джерело фіксується в `position_eval.source`, а кеш гарантує повторюваність для вже оцінених позицій.
+README.md:84:Тестовий набір (63 тести, 20 suite) перевіряє валідацію PGN, оцінку позицій, класифікацію ходів, Лейтнер і SM-2, контроль доступу, IDOR-захист вправ, ліміти 10 МБ, джерело оцінки, каскадне видалення, міграції, період/тренд тренера та імпорт PGN-книг вправ.
+README.md:104:Скрипт генерує детермінований легальний PGN на 87 напівходів, міряє час відповіді імпорту, опитує статус до `complete` та друкує JSON із `elapsed_ms`, `within_5s`, `positions_*`, `puzzle_count`.
+docs\SCT_AI_HANDOFF.md:14:1. **Проєкт робочий:** `npm run typecheck` — 0, `npm test` — 25/25, `npm run build` — OK, браузерний E2E — 23 PASS / 1 FAIL.
+docs\SCT_AI_HANDOFF.md:139:- **QR-03:** у `START_HERE` — **доступність 99,5%**; у `README` — **детермінованість**. Це конфлікт, який треба узгодити з ЛР №1.
+docs\SCT_AI_HANDOFF.md:145:| `CODE_QUALITY_REVIEW.md` | Каже 1371/1028 рядків, 17/17 тестів, «функціонально ідеально», «всі чутливі endpoint-и перевіряють власника», «bucket коректний», «eval-adapter 114 рядків, детермінований 1-ply». Фактично: HEAD 1228/1002, робоче дерево 52/230, тести 25/25, IDOR є, bucket bug є, адаптер — Lichess + minimax depth 3. |
+docs\SCT_AI_HANDOFF.md:146:| `README.md` | Каже «вбудований детермінований адаптер» і QR-03 = детермінованість; UI каже «Lichess Cloud + Stockfish»; фактично Lichess + minimax. Порт 5173 vs 5184. Seed обіцяє користувачів, яких `seed.mjs` не створює. |
+docs\SCT_AI_HANDOFF.md:161:| `npm test` | 25/25 PASS (9 suites) |
+docs\SCT_AI_HANDOFF.md:305:| QR-03 | ❓ | Конфлікт визначення; доступність не виміряна; детермінованість Lichess не доведена. |
+docs\SCT_AI_HANDOFF.md:356:- `scripts/seed.sql` 5–9 — `hash_student_01`, `hash_trainer_01`, `hash_admin_01`.
+docs\SCT_AI_HANDOFF.md:476:- `CODE_QUALITY_REVIEW.md`: 1371/1028, 17/17, «функціонально ідеально», «всі endpoint-и перевіряють власника», «bucket коректний», «eval-adapter 114 рядків». Фактично — див. вище.
+docs\SCT_AI_HANDOFF.md:477:- `README.md`: deterministic adapter / QR-03 determinism / port 5173 / seed users.
+docs\SCT_AI_HANDOFF.md:478:- UI: «Lichess Cloud + Stockfish», фактично minimax.
+docs\SCT_AI_HANDOFF.md:481:**Фікс:** оновити під фактичний код; узгодити QR-03 з ЛР №1; прибрати «Stockfish» або додати Stockfish; оновити seed-документацію.
+docs\SCT_AI_HANDOFF.md:501:- typecheck 0, tests 25/25, build OK.
+docs\SCT_AI_HANDOFF.md:586:1. **QR-03:** доступність 99,5% чи детермінованість? Що каже ЛР №1?
+docs\SCT_AI_HANDOFF.md:587:2. **Адаптер:** залишаємо Lichess + minimax, чи переходимо на deterministic/Stockfish? Що писати в UI/README?

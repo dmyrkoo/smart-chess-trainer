@@ -1,0 +1,587 @@
+import { useEffect, useState, useMemo, useCallback } from 'react'
+import { Chess, type Square } from 'chess.js'
+import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Pause,
+  Eye,
+  EyeOff,
+  Flame,
+  AlertTriangle,
+  Sparkles,
+  LoaderCircle,
+  RefreshCw,
+  ArrowUpDown,
+  Volume2,
+  VolumeX,
+  Copy,
+  Check,
+  ExternalLink,
+} from 'lucide-react'
+import { Board } from '../Board'
+import { EvalBar } from './EvalBar'
+import { EvalChart } from './EvalChart'
+import type { GameSummary, GameAnalysisStatus, MoveCategory } from '../../shared/sct-types'
+import { safeJson } from '../lib/safe-json'
+import { isSoundMuted, setSoundMuted, playChessSound, soundKindForSan } from '../lib/sound'
+import { detectEcoOpening } from '../../shared/eco'
+
+export interface GameReviewPanelProps {
+  game: GameSummary
+  onBack: () => void
+  onSolvePuzzles?: () => void
+}
+
+interface ReviewMove {
+  id: string
+  half_move: number
+  san: string
+  uci: string
+  category?: MoveCategory
+  eval_loss?: number
+  eval_cp?: number | null
+  best_move?: string | null
+  fen_before?: string
+  explanation?: string | null
+}
+
+export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPanelProps) {
+  const [moves, setMoves] = useState<ReviewMove[]>([])
+  const [currentIndex, setCurrentIndex] = useState<number | null>(null)
+  const [autoplay, setAutoplay] = useState(false)
+  const [showBestMove, setShowBestMove] = useState(true)
+  const [flipped, setFlipped] = useState(false)
+  const [muted, setMuted] = useState(() => isSoundMuted())
+  const [copiedFen, setCopiedFen] = useState(false)
+  const [analysisStatus, setAnalysisStatus] = useState<GameAnalysisStatus | null>(null)
+  const [movesError, setMovesError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  const loadMoves = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/games/${game.id}/moves`)
+      const data = (await res.json()) as ReviewMove[] & { error?: string }
+      if (!res.ok) throw new Error(data.error || 'Не вдалося завантажити ходи.')
+      setMoves(Array.isArray(data) ? data : [])
+      // Keep the move the user is reviewing when a background poll refreshes
+      // the list; only the first load should jump to the start.
+      setCurrentIndex((prev) => {
+        if (prev === null) return Array.isArray(data) && data.length > 0 ? 0 : null
+        return Math.min(prev, data.length - 1)
+      })
+      setMovesError('')
+    } catch (err) {
+      setMovesError((err as Error).message)
+    }
+  }, [game.id])
+
+  // Fetch moves and poll analysis status until complete/failed (QR-01).
+  useEffect(() => {
+    let active = true
+    let timer: number | undefined
+
+    void loadMoves()
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/games/${game.id}/status`)
+        const data = (await res.json()) as GameAnalysisStatus & { error?: string }
+        if (!active) return
+        if (!res.ok) throw new Error(data.error || 'Не вдалося отримати статус аналізу.')
+        setAnalysisStatus(data)
+        if (data.status === 'complete') {
+          await loadMoves()
+          return
+        }
+        if (data.status === 'failed') return
+        timer = window.setTimeout(poll, 1000)
+      } catch {
+        if (active) timer = window.setTimeout(poll, 2000)
+      }
+    }
+
+    void poll()
+    return () => {
+      active = false
+      if (timer) window.clearTimeout(timer)
+    }
+  }, [game.id, loadMoves, refreshKey])
+
+  const retryAnalysis = async () => {
+    setMovesError('')
+    try {
+      const res = await fetch(`/api/games/${game.id}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      if (!res.ok) {
+        const data = await safeJson<Record<string, never>>(res, 'Не вдалося повторити аналіз.')
+        throw new Error(data.error || 'Не вдалося повторити аналіз.')
+      }
+      setRefreshKey((key) => key + 1)
+    } catch (err) {
+      setMovesError((err as Error).message)
+    }
+  }
+
+  // Board state at currentIndex
+  const { currentFen, currentScoreCp, currentBestMove } = useMemo(() => {
+    const replay = new Chess()
+    // Games may start from a SetUp FEN (e.g. a study fragment on Black's move).
+    // Replay from the stored position instead of the standard initial board.
+    const startFen = moves?.[0]?.fen_before
+    if (startFen) {
+      try {
+        replay.load(`${startFen} 0 1`)
+      } catch {
+        // Fall back to the standard initial position on a malformed FEN.
+      }
+    }
+    if (!moves || moves.length === 0 || currentIndex === null) {
+      return {
+        currentFen: replay.fen(),
+        currentScoreCp: 0,
+        currentBestMove: null,
+      }
+    }
+
+    const safeIndex = Math.min(currentIndex, moves.length - 1)
+    for (let i = 0; i <= safeIndex; i++) {
+      try {
+        replay.move(moves[i].san)
+      } catch {
+        // Fallback to uci if san fails
+        const uci = moves[i].uci
+        if (uci && uci.length >= 4) {
+          replay.move({
+            from: uci.slice(0, 2) as Square,
+            to: uci.slice(2, 4) as Square,
+            promotion: uci[4],
+          })
+        }
+      }
+    }
+
+    const cur = moves[safeIndex]
+    return {
+      currentFen: replay.fen(),
+      currentScoreCp: cur.eval_cp ?? 0,
+      currentBestMove: cur.best_move ?? null,
+    }
+  }, [moves, currentIndex])
+
+  // Navigation handlers
+  const goFirst = useCallback(() => setCurrentIndex(0), [])
+  const goPrev = useCallback(
+    () => setCurrentIndex((prev) => (prev !== null && prev > 0 ? prev - 1 : 0)),
+    [],
+  )
+  const goNext = useCallback(
+    () =>
+      setCurrentIndex((prev) =>
+        prev !== null ? Math.min(moves.length - 1, prev + 1) : 0,
+      ),
+    [moves.length],
+  )
+  const goLast = useCallback(
+    () => setCurrentIndex(moves.length > 0 ? moves.length - 1 : null),
+    [moves.length],
+  )
+  const toggleAutoplay = useCallback(() => setAutoplay((prev) => !prev), [])
+
+  // Autoplay timer
+  useEffect(() => {
+    if (!autoplay) return
+    const timer = setInterval(() => {
+      setCurrentIndex((prev) => {
+        if (prev === null) return 0
+        if (prev >= moves.length - 1) {
+          setAutoplay(false)
+          return prev
+        }
+        return prev + 1
+      })
+    }, 1200)
+    return () => clearInterval(timer)
+  }, [autoplay, moves.length])
+
+  // Global Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable || target.closest('dialog[open]') ||
+          (e.key === ' ' && target.closest('button, a, select')))
+      ) {
+        return
+      }
+
+      switch (e.key) {
+        case 'ArrowLeft':
+          e.preventDefault()
+          setAutoplay(false)
+          goPrev()
+          break
+        case 'ArrowRight':
+          e.preventDefault()
+          setAutoplay(false)
+          goNext()
+          break
+        case 'Home':
+        case 'ArrowUp':
+          e.preventDefault()
+          setAutoplay(false)
+          goFirst()
+          break
+        case 'End':
+        case 'ArrowDown':
+          e.preventDefault()
+          setAutoplay(false)
+          goLast()
+          break
+        case ' ':
+          e.preventDefault()
+          toggleAutoplay()
+          break
+        case 'f':
+        case 'F':
+          e.preventDefault()
+          setFlipped((prev) => !prev)
+          break
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [goPrev, goNext, goFirst, goLast, toggleAutoplay])
+
+  // Play move/capture/check sound when stepping through moves
+  useEffect(() => {
+    if (currentIndex === null || !moves[currentIndex]) return
+    playChessSound(soundKindForSan(moves[currentIndex].san))
+  }, [currentIndex, moves])
+
+  const ecoOpening = useMemo(
+    () => detectEcoOpening(moves.slice(0, 12).map((m) => m.san)),
+    [moves],
+  )
+  const boardOrientation = flipped
+    ? game.owner_color === 'w'
+      ? 'b'
+      : 'w'
+    : game.owner_color
+
+  // Chart points
+  const chartPoints = useMemo(
+    () =>
+      moves.map((m) => ({
+        halfMove: m.half_move,
+        san: m.san,
+        evalCp: m.eval_cp ?? 0,
+        category: m.category,
+      })),
+    [moves],
+  )
+
+  const currentMove = currentIndex !== null ? moves[currentIndex] : null
+
+  // Group moves into full-move rows by half-move number. A SetUp game may
+  // begin on Black's move, so a row can have only the black cell filled.
+  const moveRows = useMemo(() => {
+    const rows: Array<{
+      number: number
+      white?: { move: ReviewMove; index: number }
+      black?: { move: ReviewMove; index: number }
+    }> = []
+    moves.forEach((move, index) => {
+      const number = Math.ceil(move.half_move / 2)
+      let row = rows[rows.length - 1]
+      if (!row || row.number !== number) {
+        row = { number }
+        rows.push(row)
+      }
+      if (move.half_move % 2 === 1) row.white = { move, index }
+      else row.black = { move, index }
+    })
+    return rows
+  }, [moves])
+
+  return (
+    <div className="game-review-layout">
+      {/* Top summary bar */}
+      <div className="review-topbar">
+        <button type="button" className="btn btn-secondary" onClick={onBack}>
+          ← До списку партій
+        </button>
+        <div className="review-stats-pills">
+          {ecoOpening && (
+            <span className="stat-pill" title={`${ecoOpening.code}: ${ecoOpening.name}`}>
+              {ecoOpening.code} · {ecoOpening.name}
+            </span>
+          )}
+          <span className="stat-pill blunder">
+            <Flame className="w-3.5 h-3.5 mr-1" /> {game.blunders} зівків
+          </span>
+          <span className="stat-pill mistake">
+            <AlertTriangle className="w-3.5 h-3.5 mr-1" /> {game.mistakes} помилок
+          </span>
+          {game.puzzle_count > 0 && onSolvePuzzles && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onSolvePuzzles}
+            >
+              <Sparkles className="w-3.5 h-3.5 mr-1" /> Тренувати тактику ({game.puzzle_count})
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Analysis progress / failure (QR-01, FR-08) */}
+      {analysisStatus?.status === 'analyzing' && (
+        <div className="alert alert-info" role="status" aria-live="polite">
+          <LoaderCircle className="w-5 h-5 flex-shrink-0 animate-spin" />
+          <span>
+            Аналізуємо партію… {analysisStatus.positions_evaluated}/{analysisStatus.positions_total} позицій
+            {analysisStatus.positions_total > 0 &&
+              ` (${Math.round((analysisStatus.positions_evaluated / analysisStatus.positions_total) * 100)}%)`}
+          </span>
+        </div>
+      )}
+
+      {analysisStatus?.status === 'failed' && (
+        <div className="alert alert-error" role="alert">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+          <div>
+            <strong>Не вдалося завершити аналіз партії.</strong>
+            <p className="text-sm mt-1">
+              Ходи збережено. Спробуйте повторити аналіз або імпортуйте партію ще раз.
+            </p>
+            <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={retryAnalysis}>
+              <RefreshCw className="w-4 h-4 mr-1" /> Повторити аналіз
+            </button>
+          </div>
+        </div>
+      )}
+
+      {movesError && (
+        <div className="alert alert-error" role="alert">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+          <span>{movesError}</span>
+        </div>
+      )}
+
+      <div className="review-main-area">
+        {/* Board with EvalBar beside it */}
+        <div className="board-and-eval-wrapper">
+          <EvalBar
+            scoreCp={currentScoreCp}
+            orientation={boardOrientation}
+          />
+          <Board
+            fen={currentFen}
+            pgn=""
+            orientation={boardOrientation}
+            turn={currentFen.split(' ')[1] === 'w' ? 'w' : 'b'}
+            enabled={false}
+            bestMove={currentBestMove}
+            showBestMove={showBestMove}
+            onMove={() => { }}
+          />
+        </div>
+
+        {/* Right sidebar: moves list and controls */}
+        <div className="review-sidebar">
+          {/* Controls */}
+          <div className="review-controls">
+            <button
+              type="button"
+              className="btn-icon"
+              title="На початок (ArrowUp)"
+              aria-label="На початок"
+              onClick={goFirst}
+              disabled={currentIndex === 0}
+            >
+              <ChevronFirst className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              className="btn-icon"
+              title="Попередній хід (ArrowLeft)"
+              aria-label="Попередній хід"
+              onClick={goPrev}
+              disabled={currentIndex === 0}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              className={`btn-icon ${autoplay ? 'active' : ''}`}
+              title="Автоплей (Space)"
+              aria-label={autoplay ? 'Зупинити' : 'Автоплей'}
+              onClick={toggleAutoplay}
+            >
+              {autoplay ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+            </button>
+            <button
+              type="button"
+              className="btn-icon"
+              title="Наступний хід (ArrowRight)"
+              aria-label="Наступний хід"
+              onClick={goNext}
+              disabled={currentIndex === moves.length - 1}
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              className="btn-icon"
+              title="В кінець (ArrowDown)"
+              aria-label="В кінець"
+              onClick={goLast}
+              disabled={currentIndex === moves.length - 1}
+            >
+              <ChevronLast className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              className={`btn-icon ml-auto ${showBestMove ? 'active' : ''}`}
+              title="Показати найкращий хід"
+              aria-label="Показати найкращий хід"
+              onClick={() => setShowBestMove((prev) => !prev)}
+            >
+              {showBestMove ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+            </button>
+            <button
+              type="button"
+              className={`btn-icon ${flipped ? 'active' : ''}`}
+              title="Перевернути дошку (F)"
+              aria-label="Перевернути дошку"
+              onClick={() => setFlipped((prev) => !prev)}
+            >
+              <ArrowUpDown className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              className={`btn-icon ${!muted ? 'active' : ''}`}
+              title={muted ? 'Увімкнути звук' : 'Вимкнути звук'}
+              aria-label={muted ? 'Увімкнути звук' : 'Вимкнути звук'}
+              onClick={() => {
+                const next = !muted
+                setMuted(next)
+                setSoundMuted(next)
+              }}
+            >
+              {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+            </button>
+            <button
+              type="button"
+              className="btn-icon"
+              title="Копіювати FEN"
+              aria-label="Копіювати FEN"
+              onClick={() => {
+                navigator.clipboard?.writeText(currentFen).catch(() => {})
+                setCopiedFen(true)
+                setTimeout(() => setCopiedFen(false), 1500)
+              }}
+            >
+              {copiedFen ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
+            </button>
+            <a
+              className="btn-icon"
+              title="Відкрити позицію в Lichess"
+              aria-label="Відкрити позицію в Lichess"
+              href={`https://lichess.org/analysis/${encodeURIComponent(currentFen)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink className="w-5 h-5" />
+            </a>
+          </div>
+
+          {/* Current move badge & evaluation info */}
+          {currentMove && (
+            <div className="current-move-card">
+              <div className="current-move-header">
+                <span className="current-move-san">
+                  {Math.ceil(currentMove.half_move / 2)}.
+                  {currentMove.half_move % 2 === 0 ? '..' : ''} {currentMove.san}
+                </span>
+                {currentMove.category && (
+                  <span className={`badge badge-${currentMove.category}`}>
+                    {currentMove.category}
+                  </span>
+                )}
+              </div>
+              <div className="current-move-details">
+                <span>Оцінка: <strong>{((currentMove.eval_cp ?? 0) / 100).toFixed(1)}</strong></span>
+                {currentMove.eval_loss !== undefined && currentMove.eval_loss > 0 && (
+                  <span className="text-red-400">Втрата: -{(currentMove.eval_loss / 100).toFixed(1)}</span>
+                )}
+                {currentMove.best_move && showBestMove && (
+                  <span className="text-emerald-400">Кращий: {currentMove.best_move}</span>
+                )}
+              </div>
+              {currentMove.explanation && (
+                <p className="text-sm text-muted-foreground mt-2">{currentMove.explanation}</p>
+              )}
+            </div>
+          )}
+
+          {/* Moves List table */}
+          <div className="moves-list-scroll">
+            <div className="moves-table">
+              {moveRows.map((row) => {
+                const white = row.white
+                const black = row.black
+                const isWhiteActive = white !== undefined && currentIndex === white.index
+                const isBlackActive = black !== undefined && currentIndex === black.index
+                return (
+                  <div key={row.number} className="moves-row">
+                    <span className="move-number">{row.number}.</span>
+                    {white ? (
+                      <button
+                        type="button"
+                        className={`move-cell ${isWhiteActive ? 'active' : ''} ${white.move.category ? `cell-${white.move.category}` : ''}`}
+                        onClick={() => setCurrentIndex(white.index)}
+                      >
+                        {white.move.san}
+                      </button>
+                    ) : (
+                      <span className="move-cell empty" />
+                    )}
+                    {black ? (
+                      <button
+                        type="button"
+                        className={`move-cell ${isBlackActive ? 'active' : ''} ${black.move.category ? `cell-${black.move.category}` : ''}`}
+                        onClick={() => setCurrentIndex(black.index)}
+                      >
+                        {black.move.san}
+                      </button>
+                    ) : (
+                      <span className="move-cell empty" />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Eval chart */}
+      <EvalChart
+        moves={chartPoints}
+        currentIndex={currentIndex}
+        onSelectMove={(idx) => setCurrentIndex(idx)}
+      />
+    </div>
+  )
+}

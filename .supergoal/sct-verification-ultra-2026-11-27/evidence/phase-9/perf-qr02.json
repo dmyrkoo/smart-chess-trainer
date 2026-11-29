@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "budget_ms": 3000,
+  "iterations": 10,
+  "min_ms": 17,
+  "median_ms": 29,
+  "p95_ms": 33,
+  "max_ms": 33,
+  "sample": {
+    "student_id": "5e9d2c09-7256-48c5-bfa3-8a03e8f9e74b",
+    "games_count": 0,
+    "puzzles_solved": 0,
+    "accuracy_pct": 0
+  }
+}

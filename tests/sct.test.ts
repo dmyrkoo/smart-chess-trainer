@@ -1,7 +1,11 @@
+import { isLocalDemoHost } from '../src/shared/demo-host.ts'
+import { detectEcoOpening } from '../src/shared/eco.ts'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
-import { evaluatePosition, DEMO_ADAPTER } from '../src/shared/eval-adapter.ts'
+import { splitMultiPgn, parsePgnHeaders } from '../src/shared/pgn-parser.ts'
+import { calculateSM2, MS_PER_DAY } from '../src/shared/repetition.ts'
+import { evaluatePosition, evaluatePositionDeep, fetchLichessCloudEval, DEMO_ADAPTER } from '../src/shared/eval-adapter.ts'
 import { classifyMove } from '../src/shared/classifier.ts'
 import {
   isTacticallySuitable,
@@ -66,14 +70,14 @@ describe('Demo Eval Adapter & Classification (UC-03, FR-05/06/07/09)', () => {
   })
 
   it('classifies moves correctly according to thresholds', () => {
-    // Book moves (first 5 half-moves)
+    // Book moves (first 5 half-moves, low loss only — D-06 fix)
     const bookMove = classifyMove({
       halfMove: 3,
       san: 'Nf3',
       uci: 'g1f3',
       scoreBefore: 10,
-      scoreAfter: -150,
-      bestMoveBefore: 'e2e4',
+      scoreAfter: 5,
+      bestMoveBefore: 'g1f3',
     })
     assert.equal(bookMove.category, 'book')
 
@@ -284,3 +288,213 @@ describe('Trainer & Access Control (UC-07/08, FR-14/15)', () => {
     assert.equal(accuracyPct, 75) // 3 out of 4 = 75%
   })
 })
+
+describe('Multi-PGN Parsing & Study Import', () => {
+  const multiPgn = `
+[Event "Game 1"]
+[White "Player 1"]
+[Black "Player 2"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 1-0
+
+[Event "Game 2"]
+[White "Player 3"]
+[Black "Player 4"]
+[Result "0-1"]
+
+1. d4 d5 2. c4 e6 0-1
+`
+
+  it('splits multi-game PGN into individual games', () => {
+    const games = splitMultiPgn(multiPgn)
+    assert.equal(games.length, 2)
+    assert.ok(games[0].includes('Player 1'))
+    assert.ok(games[1].includes('Player 3'))
+  })
+
+  it('parses metadata headers from PGN', () => {
+    const games = splitMultiPgn(multiPgn)
+    const meta1 = parsePgnHeaders(games[0])
+    assert.equal(meta1.event, 'Game 1')
+    assert.equal(meta1.white, 'Player 1')
+    assert.equal(meta1.black, 'Player 2')
+    assert.equal(meta1.result, '1-0')
+  })
+})
+
+describe('SuperMemo SM-2 Spaced Repetition', () => {
+  it('handles first review with good answer (q=4)', () => {
+    const res = calculateSM2('good', { repetitions: 0, easeFactor: 2.5, intervalDays: 0 })
+    assert.equal(res.repetitions, 1)
+    assert.equal(res.intervalDays, 1)
+    assert.equal(res.easeFactor, 2.5) // q=4: EF remains 2.5
+  })
+
+  it('handles second review with good answer (q=4)', () => {
+    const res = calculateSM2('good', { repetitions: 1, easeFactor: 2.5, intervalDays: 1 })
+    assert.equal(res.repetitions, 2)
+    assert.equal(res.intervalDays, 6)
+  })
+
+  it('handles third review with easy answer (q=5)', () => {
+    const res = calculateSM2('easy', { repetitions: 2, easeFactor: 2.5, intervalDays: 6 })
+    assert.equal(res.repetitions, 3)
+    assert.ok(res.easeFactor > 2.5) // EF increases to 2.6
+    assert.equal(res.intervalDays, 15) // 6 * 2.5 = 15
+  })
+
+  it('resets repetitions on failure (again / q=1)', () => {
+    const res = calculateSM2('again', { repetitions: 4, easeFactor: 2.6, intervalDays: 15 })
+    assert.equal(res.repetitions, 0)
+    assert.equal(res.intervalDays, 1)
+    assert.ok(res.easeFactor < 2.6) // EF decreases
+  })
+
+  it('enforces minimum Ease Factor of 1.3', () => {
+    let state = { repetitions: 0, easeFactor: 1.35, intervalDays: 1 }
+    for (let i = 0; i < 5; i++) {
+      state = calculateSM2('again', state)
+    }
+    assert.equal(state.easeFactor, 1.3)
+  })
+})
+
+describe('Advanced Engine Evaluation (Minimax & Tactical Depth)', () => {
+  it('detects tactical hanging piece with centipawn loss', () => {
+    // Normal equal position
+    const normalFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'
+    const evalNormal = evaluatePosition(normalFen, 2)
+
+    // Position where White blundered queen to e5 (hanging)
+    const queenHangingFen = 'r1b1kbnr/pppp1ppp/2n5/4q3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 4'
+    const evalHang = evaluatePosition(queenHangingFen, 2)
+
+    // White can capture the black queen with Nxe5, giving White a massive advantage
+    assert.ok(evalHang.score_cp > evalNormal.score_cp + 500, 'White must detect hung queen')
+    assert.equal(evalHang.best_move, 'f3e5')
+  })
+})
+
+
+describe('Review & scheduling correctness (D-05/06/07/08)', () => {
+  it('does not force book on an early blunder (D-06)', () => {
+    // Fool's Mate: 2.g4?? is a massive blunder on half-move 3.
+    const res = classifyMove({
+      halfMove: 3,
+      san: 'g4',
+      uci: 'g2g4',
+      scoreBefore: 0,
+      scoreAfter: -9850,
+      bestMoveBefore: 'e7e5',
+    })
+    assert.notEqual(res.category, 'book')
+    assert.equal(res.category, 'blunder')
+  })
+
+  it('still labels a quiet opening move as book (D-06)', () => {
+    const res = classifyMove({
+      halfMove: 1,
+      san: 'e4',
+      uci: 'e2e4',
+      scoreBefore: 0,
+      scoreAfter: 0,
+      bestMoveBefore: 'e2e4',
+    })
+    assert.equal(res.category, 'book')
+  })
+
+  it('buckets an exact +1 day schedule as tomorrow (D-08)', () => {
+    const now = 1_700_000_000_000
+    const bucket = categorizeScheduleBucket(now + MS_PER_DAY, now)
+    assert.equal(bucket, 'tomorrow')
+  })
+
+  it('buckets now as today and past as overdue (D-08)', () => {
+    const now = 1_700_000_000_000
+    assert.equal(categorizeScheduleBucket(now, now), 'today')
+    assert.equal(categorizeScheduleBucket(now - MS_PER_DAY, now), 'overdue')
+  })
+})
+it('permits the local demo hostnames only', () => {
+  for (const host of ['localhost','127.0.0.1','::1','[::1]']) assert.equal(isLocalDemoHost(host), true)
+  for (const host of ['example.com','localhost.example.com','']) assert.equal(isLocalDemoHost(host), false)
+})
+
+
+describe('Stockfish HTTP/UCI adapter fallback (Task 2)', () => {
+    it('uses STOCKFISH_URL when Lichess Cloud misses and returns source=stockfish', async () => {
+        const { evaluatePositionAsync } = await import('../src/shared/eval-adapter.ts')
+        const originalFetch = globalThis.fetch
+        globalThis.fetch = (async (input: RequestInfo | URL) => {
+            const url = String(input)
+            if (url.includes('lichess.org')) {
+                return new Response(null, { status: 404 })
+            }
+            if (url.includes('stockfish.local')) {
+                return new Response(
+                    JSON.stringify({ bestmove: 'bestmove e2e4 ponder e7e5', cp: 35, depth: 15 }),
+                    { status: 200, headers: { 'Content-Type': 'application/json' } },
+                )
+            }
+            return new Response(null, { status: 500 })
+        }) as typeof fetch
+
+        try {
+            const res = await evaluatePositionAsync(
+                'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+                1,
+                { stockfishUrl: 'http://stockfish.local/api/eval' },
+            )
+            assert.equal(res.source, 'stockfish')
+            assert.equal(res.best_move, 'e2e4')
+            assert.equal(res.score_cp, 35)
+            assert.equal(res.depth, 15)
+        } finally {
+            globalThis.fetch = originalFetch
+        }
+    })
+})
+
+describe('ECO opening detection', () => {
+  it('detects longest-prefix ECO opening and returns null for unknown', () => {
+    const ruy = detectEcoOpening(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6'])
+    assert.equal(ruy?.code, 'C70')
+    const italian = detectEcoOpening(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'])
+    assert.equal(italian?.code, 'C50')
+    assert.equal(detectEcoOpening(['h4', 'a5']), null)
+  })
+})
+
+
+    it('parses Stockfish evaluation float and mate scores via default endpoint', async () => {
+        const { evaluatePositionAsync } = await import('../src/shared/eval-adapter.ts')
+        const originalFetch = globalThis.fetch
+        let call = 0
+        globalThis.fetch = (async (input: RequestInfo | URL) => {
+            const url = String(input)
+            if (url.includes('lichess.org')) return new Response(null, { status: 404 })
+            call++
+            const payload = call === 1
+                ? { success: true, evaluation: 0.42, mate: null, bestmove: 'bestmove d2d4 ponder d7d5' }
+                : { success: true, evaluation: null, mate: 2, bestmove: 'bestmove h5f7' }
+            return new Response(JSON.stringify(payload), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            })
+        }) as typeof fetch
+
+        try {
+            const r1 = await evaluatePositionAsync('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 1)
+            assert.equal(r1.source, 'stockfish')
+            assert.equal(r1.score_cp, 42)
+            assert.equal(r1.best_move, 'd2d4')
+
+            const r2 = await evaluatePositionAsync('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 1)
+            assert.equal(r2.source, 'stockfish')
+            assert.equal(r2.score_cp, 9800)
+            assert.equal(r2.best_move, 'h5f7')
+        } finally {
+            globalThis.fetch = originalFetch
+        }
+    })

@@ -1,0 +1,1 @@
+Чинна [матриця доступу](../phase-6/security-matrix.md). Результати повторного прогону — [API](security-api.log) та [браузер](e2e.log).

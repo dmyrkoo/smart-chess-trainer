@@ -1,5 +1,7 @@
 # Web Interface Guidelines Audit Report: Smart Chess Trainer (SCT)
 
+> **ІСТОРИЧНИЙ ДОКУМЕНТ (аудит від 23.11.2026).** Описаний тут стан передує додаванню доступного діалогу довідки, мобільної навігації та E2E-перевірок. Актуальні результати a11y/mobile: [`docs/SCT_VERIFICATION_REPORT.md`](SCT_VERIFICATION_REPORT.md).
+
 **Дата проведення аудиту:** 23.11.2026  
 **Об'єкт аудиту:** `src/app/App.tsx`, `src/app/Board.tsx`, `src/app/Piece.tsx`, `src/styles.css`  
 **Методологія:** Web Interface Guidelines (Accessibility, Typography, Focus Management, Forms, Responsive Layouts)  

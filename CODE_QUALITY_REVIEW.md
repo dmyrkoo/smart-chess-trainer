@@ -1,5 +1,7 @@
 # Thermo-Nuclear Code Quality Review: Smart Chess Trainer (SCT)
 
+> **ІСТОРИЧНИЙ ДОКУМЕНТ (аудит від 23.11.2026).** Цифри «17/17 тестів» і висновки нижче описують стан до P0/P1-ремедіації та **не є поточними**. Актуальний стан і вимірювання: [`docs/SCT_VERIFICATION_REPORT.md`](docs/SCT_VERIFICATION_REPORT.md).
+
 **Дата проведення аудиту:** 23.11.2026  
 **Об'єкт аудиту:** Репозиторій Smart Chess Trainer (SCT)  
 **Стек:** React 19, TypeScript 5.9, Cloudflare Workers (Hono), D1 (SQLite), chess.js 1.4.0  
