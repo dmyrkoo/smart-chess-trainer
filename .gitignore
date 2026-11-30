@@ -21,3 +21,6 @@ session-*.md
 public/engine/
 src/worker/engine/generated/*
 !src/worker/engine/generated/stockfish.d.mts
+
+# Local backups of the coursework doc (history is in git)
+docs/backup/
