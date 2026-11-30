@@ -1,0 +1,26 @@
+---
+title: "Діаграма станів: життєвий цикл аналізу партії (стійка черга) та інтервальних повторень (SM-2)"
+---
+stateDiagram-v2
+    direction TB
+    state "Аналіз партії (analysis_job)" as GAME {
+        [*] --> queued : POST /api/games/import (201)
+        queued --> analyzing : claim (lease 60 с)
+        analyzing --> complete : оцінено + вправи
+        analyzing --> queued : повтор (спроба < 3)
+        analyzing --> failed : 3 невдалі спроби
+        failed --> queued : POST /analyze
+        complete --> queued : повторний аналіз
+        complete --> [*]
+    }
+    state "Цикл вправи SM-2 / Лейтнер" as SRS {
+        [*] --> due_today : нова вправа
+        due_today --> learning : помилка
+        learning --> due_today : наступний день
+        due_today --> scheduled : вірно (EF ≥ 1.3)
+        scheduled --> overdue : прострочено
+        overdue --> scheduled : повтор
+        scheduled --> tomorrow : +1 день
+        scheduled --> later : > 7 днів
+    }
+    GAME --> SRS : вправи з помилок

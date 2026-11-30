@@ -11,7 +11,7 @@
 - **Engine bench:** Stockfish.js 19.0.1 lite WASM — **99/100** best-move match on 100 CC0 Lichess puzzles @ depth 12 (`npm run bench:engine`, `docs/bench/stockfish-wasm-bench.md`).
 - **Queue stress:** 50 parallel imports → 50/50 `complete`, 0 stuck; restart drill also 0 stuck (`npm run stress:imports`, `docs/bench/queue-stress.md`).
 - **D1 Puzzle Bank:** 10 518 puzzles (`Polgar 5334`: 3954, `Encyclopaedia 6th`: 2735; `due`: 7089), 0 orphans.
-- **Coursework:** `docs/SCT_Пояснювальна_записка.docx` + `.pdf` (35 pages, 16 figures: 7 diagrams + 9 screenshots; Fig. 2.5 re-rendered for the durable queue, TOC page numbers re-synced 2026-11-30).
+- **Coursework:** `docs/SCT_Пояснювальна_записка.docx` + `.pdf` (36 pages, 16 figures: 7 diagrams + 9 screenshots; Fig. 2.5 + Fig. 2.6 re-rendered for the durable queue from `.mmd` sources, TOC page numbers re-synced 2026-12-01).
 
 ## Eval Chain (`src/shared/eval-adapter.ts`)
 1. `Lichess Cloud` (`source: 'lichess'`)
@@ -30,7 +30,7 @@
   - ONNX screenshot-to-FEN (`diagram-squares-1.2.0.onnx` style) — too heavy for coursework scope.
 
 ## Diagrams Status (`docs/images/`)
-- **All 7 present:** `use_case_diagram.png`, `er_diagram.png`, `component_diagram.png`, `architecture_deployment.png`, `state_lifecycle.png`, `dfd_security.png`, `sequence_import_eval.png` (re-rendered 2026-11-30 for the durable queue from `sequence_import_eval.mmd`).
+- **All 7 present:** `use_case_diagram.png`, `er_diagram.png`, `component_diagram.png`, `architecture_deployment.png`, `state_lifecycle.png`, `dfd_security.png`, `sequence_import_eval.png` + `state_lifecycle.png` (re-rendered for the durable queue from their `.mmd` sources).
 - Screenshot: `board_annotations.png` (right-click arrows/highlights).
 
 ## Durable Analysis Queue (`src/worker/queue/analysis-queue.ts`)
