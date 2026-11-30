@@ -4,7 +4,8 @@
 // ── Union types ──────────────────────────────────────────────────
 
 export type UserRole = 'player' | 'trainer' | 'admin'
-export type GameStatus = 'importing' | 'analyzing' | 'complete' | 'failed'
+/** API status. 'queued' = durable analysis job waiting; 'importing' is the legacy stored form. */
+export type GameStatus = 'queued' | 'importing' | 'analyzing' | 'complete' | 'failed'
 export type OwnerColor = 'w' | 'b'
 export type EvalStatus = 'pending' | 'evaluated' | 'failed'
 export type MoveCategory =

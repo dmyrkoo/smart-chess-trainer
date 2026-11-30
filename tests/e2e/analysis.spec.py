@@ -46,7 +46,7 @@ def run() -> None:
         summary = import_game(page.context, generate_pgn(87))
         elapsed_ms = int((time.time() - started) * 1000)
         assert elapsed_ms <= 5000, f"import response took {elapsed_ms}ms"
-        assert summary["status"] in ("analyzing", "complete")
+        assert summary["status"] in ("queued", "analyzing", "complete")
         print(f"PASS import responded in {elapsed_ms}ms with status={summary['status']}")
 
         page.goto(BASE, wait_until="networkidle")
@@ -94,7 +94,7 @@ def run() -> None:
         page.get_by_text("← До списку партій").click()
         page.get_by_text("Ваші партії").wait_for(state="visible")
         page.wait_for_function(
-            "() => !document.body.innerText.includes('Аналізуємо…')", timeout=30_000
+            "() => !document.body.innerText.includes('Аналізуємо…') && !document.body.innerText.includes('У черзі')", timeout=30_000
         )
         print("PASS games list refreshed after completion")
 

@@ -10,6 +10,18 @@ import {
   batchAll,
 } from '../types.ts'
 import { evaluatePosition, evaluatePositionAsync } from '../../shared/eval-adapter.ts'
+import { createEngineForRequest } from '../engine/index.ts'
+import {
+  drainGame,
+  enqueue,
+  enqueueStatements,
+  failExhausted,
+  getJob,
+  needsRescue,
+  STALE_QUEUED_MS,
+  sweep,
+  type AnalysisRunner,
+} from '../queue/analysis-queue.ts'
 import { classifyMove, explainMoveMistake } from '../../shared/classifier.ts'
 import { generatePuzzleCandidate } from '../../shared/puzzle-generator.ts'
 import { splitMultiPgn } from '../../shared/pgn-parser.ts'
@@ -25,13 +37,22 @@ export const gamesRouter = new Hono<Context>()
 
 // ── Game Analysis Engine ──────────────────────────────────────────
 
-export async function analyzeGame(
+type EvalMode = 'static' | 'live' | 'wasm'
+
+/**
+ * One analysis attempt for a game. Throws on failure; job/game status is owned
+ * by the durable queue (src/worker/queue/analysis-queue.ts). Idempotent: evals
+ * are upserts, classifications upsert per move, puzzles dedupe per classification.
+ */
+export async function runAnalysis(
   db: D1Database,
   gameId: string,
-  evalMode: 'static' | 'live' = 'live',
+  evalMode: EvalMode = 'live',
   stockfishUrl?: string,
-): Promise<boolean> {
-  try {
+  onProgress: () => Promise<void> = async () => {},
+): Promise<void> {
+  {
+    const engine = await createEngineForRequest(evalMode)
     const { results: moves } = await db.prepare(
       'SELECT id, half_move, san, uci, position_before_id, position_after_id FROM game_move WHERE game_id = ? ORDER BY half_move ASC',
     )
@@ -45,7 +66,7 @@ export async function analyzeGame(
         position_after_id: string
       }>()
 
-    if (!moves || moves.length === 0) return false
+    if (!moves || moves.length === 0) throw new Error('game has no moves')
 
     const posIdSet = new Set<string>()
     for (const m of moves) {
@@ -85,10 +106,15 @@ export async function analyzeGame(
     // status endpoint reports real progress while the request is already done.
     const CONCURRENCY = 6
     const evalOne = async (p: (typeof pending)[number]) => {
+      // CPU-bound evaluation shares the isolate with request handlers: yield to
+      // the event loop before each position so imports and polls stay responsive.
+      await new Promise((resolve) => setTimeout(resolve, 0))
       const evalRes =
         evalMode === 'static'
           ? evaluatePosition(p.fen_norm, 1)
-          : await evaluatePositionAsync(p.fen_norm, 2, { timeoutMs: 800, retries: 1, stockfishUrl })
+          : evalMode === 'wasm'
+            ? await evaluatePositionAsync(p.fen_norm, 2, { mode: 'wasm', engine })
+            : await evaluatePositionAsync(p.fen_norm, 2, { timeoutMs: 800, retries: 1, stockfishUrl })
       posMap.set(p.position_id, { eval_cp: evalRes.score_cp, best_move: evalRes.best_move })
       return db.prepare(
         'UPDATE position_eval SET eval_cp = ?, best_move = ?, depth = ?, source = ?, status = ?, evaluated_at = ? WHERE position_id = ?',
@@ -101,6 +127,8 @@ export async function analyzeGame(
       const stmts = await Promise.all(wave.map(evalOne))
       // eslint-disable-next-line no-await-in-loop
       await batchAll(db, stmts)
+      // eslint-disable-next-line no-await-in-loop
+      await onProgress()
     }
 
     const classStmts: D1PreparedStatement[] = []
@@ -134,13 +162,58 @@ export async function analyzeGame(
 
     // Generate tactical puzzles from blunders and mistakes (UC-04, FR-09)
     await generatePuzzlesForGame(db, gameId)
+  }
+}
 
-    await db.prepare('UPDATE game SET status = ? WHERE id = ?').bind('complete', gameId).run()
-    return true
+/**
+ * Per-isolate worker pool for the durable queue. Analysis is CPU-bound, so
+ * running every import's drain at once starves request handling (imports and
+ * status polls stall behind the CPU). At most MAX_ACTIVE_DRAINS jobs run per
+ * isolate; other jobs simply stay queued and are pulled by a running drainer,
+ * a status/list poll rescue, or the cron sweep. Leases make all paths safe.
+ */
+export const MAX_ACTIVE_DRAINS = 2
+let activeDrains = 0
+
+/**
+ * Drains one game's durable job (claim → analyse → complete/retry).
+ * Background callers keep pulling further queued jobs while this isolate is
+ * warm; `wait: true` (explicit re-analysis) bypasses the pool limit.
+ * Returns true when this game's job is complete.
+ */
+export async function analyzeGame(
+  db: D1Database,
+  gameId: string,
+  evalMode: EvalMode = 'live',
+  stockfishUrl?: string,
+  { wait = false }: { wait?: boolean } = {},
+): Promise<boolean> {
+  if (!wait && activeDrains >= MAX_ACTIVE_DRAINS) return false
+  activeDrains++
+  const run: AnalysisRunner = (id, onProgress) => runAnalysis(db, id, evalMode, stockfishUrl, onProgress)
+  try {
+    const status = await drainGame(db, gameId, run)
+    if (!wait) {
+      // Worker loop: keep draining the queue (bounded) instead of leaving work idle.
+      for (let i = 0; i < 500; i++) {
+        // eslint-disable-next-line no-await-in-loop
+        if ((await sweep(db, run, Date.now(), 1)) === 0) break
+      }
+    }
+    return status === 'complete'
   } catch (err) {
-    console.error('Analysis error for game', gameId, err)
-    await db.prepare('UPDATE game SET status = ? WHERE id = ?').bind('failed', gameId).run().catch(() => { })
+    console.error('Analysis queue error for game', gameId, err)
     return false
+  } finally {
+    activeDrains--
+  }
+}
+
+function scheduleAnalysis(c: { executionCtx: { waitUntil(promise: Promise<unknown>): void } }, run: Promise<unknown>) {
+  try {
+    c.executionCtx.waitUntil(run)
+  } catch {
+    void run
   }
 }
 
@@ -241,7 +314,7 @@ async function createGame(
   statements.push(
     db.prepare(
       'INSERT INTO game (id, owner_id, pgn, owner_color, status, move_count, pgn_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(gameId, playerId, pgn, ownerColor, 'analyzing', moves.length, pgnHash, now),
+    ).bind(gameId, playerId, pgn, ownerColor, 'importing', moves.length, pgnHash, now),
   )
 
   const startFen = moves[0].before
@@ -251,7 +324,11 @@ async function createGame(
   const moveStatements: D1PreparedStatement[] = []
 
   const initialFenNorm = normalizeFen(startFen)
-  const initialPosId = 'pos_' + (await hash(initialFenNorm)).slice(0, 32)
+  // Hash every position in parallel: one await instead of one per ply keeps the
+  // import fast even when the isolate is busy with background analysis (QR-01).
+  const afterNorms = moves.map((m) => normalizeFen(m.after))
+  const [initialHash, ...afterHashes] = await Promise.all([initialFenNorm, ...afterNorms].map((f) => hash(f)))
+  const initialPosId = 'pos_' + initialHash.slice(0, 32)
   posStatements.push(
     db.prepare(
       'INSERT INTO position_eval (position_id, fen_norm, zobrist_hash, status) VALUES (?, ?, ?, ?) ON CONFLICT(fen_norm) DO NOTHING',
@@ -262,8 +339,8 @@ async function createGame(
 
   for (let i = 0; i < moves.length; i++) {
     const m = moves[i]
-    const fenAfterNorm = normalizeFen(m.after)
-    const afterPosId = 'pos_' + (await hash(fenAfterNorm)).slice(0, 32)
+    const fenAfterNorm = afterNorms[i]
+    const afterPosId = 'pos_' + afterHashes[i].slice(0, 32)
 
     posStatements.push(
       db.prepare(
@@ -282,14 +359,16 @@ async function createGame(
     prevPosId = afterPosId
   }
 
-  await batchAll(db, [...statements, ...posStatements, ...moveStatements])
+  // The durable job row lands in the same batch as the game, so an import can
+  // never exist without a queue entry (QR-01: nothing is lost if waitUntil dies).
+  await batchAll(db, [...statements, ...posStatements, ...moveStatements, ...enqueueStatements(db, gameId, now)])
 
   const summary = await db.prepare(`
     SELECT
       g.id,
       g.pgn,
       g.owner_color,
-      g.status,
+      CASE g.status WHEN 'importing' THEN 'queued' ELSE g.status END AS status,
       g.move_count,
       g.created_at,
       COUNT(CASE WHEN mc.category = 'blunder' THEN 1 END) AS blunders,
@@ -340,14 +419,9 @@ gamesRouter.post('/api/games/import', async (c) => {
     return c.json({ error: 'Невалідний формат PGN або немає ходів.', field: 'pgn', reason: res.error }, 400)
   }
 
-  // QR-01: return immediately; analysis continues in the background.
+  // QR-01: return immediately; the durable job is drained in the background.
   if (res.gameId) {
-    const analysis = analyzeGame(c.env.DB, res.gameId, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL)
-    try {
-      c.executionCtx.waitUntil(analysis)
-    } catch {
-      void analysis
-    }
+    scheduleAnalysis(c, analyzeGame(c.env.DB, res.gameId, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL))
   }
 
   return c.json(res.summary, 201)
@@ -384,12 +458,7 @@ gamesRouter.post('/api/games/import-batch', async (c) => {
     if (res.success && res.summary) {
       results.push(res.summary)
       if (res.gameId) {
-        const analysis = analyzeGame(c.env.DB, res.gameId, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL)
-        try {
-          c.executionCtx.waitUntil(analysis)
-        } catch {
-          void analysis
-        }
+        scheduleAnalysis(c, analyzeGame(c.env.DB, res.gameId, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL))
       }
     } else if (res.error === 'duplicate_pgn') {
       duplicates++
@@ -414,6 +483,24 @@ gamesRouter.get('/api/games', async (c) => {
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 200)
   const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0)
 
+  // The games list is what the UI polls while analyses run, so it also rescues
+  // this player's orphaned jobs (same rule as the status endpoint).
+  const now = Date.now()
+  const { results: stale } = await c.env.DB.prepare(
+    `SELECT j.game_id FROM analysis_job j JOIN game g ON g.id = j.game_id
+     WHERE g.owner_id = ?
+       AND ((j.status = 'queued' AND j.updated_at <= ?) OR (j.status = 'analyzing' AND j.lease_until < ?))
+     LIMIT 5`,
+  ).bind(player.id, now - STALE_QUEUED_MS, now).all<{ game_id: string }>()
+  if (stale && stale.length > 0) {
+    scheduleAnalysis(
+      c,
+      failExhausted(c.env.DB).then(() =>
+        Promise.all(stale.map((r) => analyzeGame(c.env.DB, r.game_id, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL))),
+      ),
+    )
+  }
+
   const totalRow = await c.env.DB.prepare(
     'SELECT COUNT(*) AS total FROM game WHERE owner_id = ?',
   ).bind(player.id).first<{ total: number }>()
@@ -424,7 +511,7 @@ gamesRouter.get('/api/games', async (c) => {
       g.id,
       g.pgn,
       g.owner_color,
-      g.status,
+      CASE g.status WHEN 'importing' THEN 'queued' ELSE g.status END AS status,
       g.move_count,
       g.created_at,
       COUNT(CASE WHEN mc.category = 'blunder' THEN 1 END) AS blunders,
@@ -470,7 +557,7 @@ gamesRouter.get('/api/games/:id', async (c) => {
       g.id,
       g.pgn,
       g.owner_color,
-      g.status,
+      CASE g.status WHEN 'importing' THEN 'queued' ELSE g.status END AS status,
       g.move_count,
       g.created_at,
       COUNT(CASE WHEN mc.category = 'blunder' THEN 1 END) AS blunders,
@@ -593,9 +680,21 @@ gamesRouter.get('/api/games/:id/status', async (c) => {
       positions_unevaluated: number
     }>()
 
+  // Self-healing queue: an orphaned queued job or an expired lease is taken
+  // over by this poll (the original waitUntil may have died with its isolate).
+  const job = await getJob(c.env.DB, id)
+  if (job && needsRescue(job)) {
+    scheduleAnalysis(
+      c,
+      failExhausted(c.env.DB).then(() =>
+        analyzeGame(c.env.DB, id, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL),
+      ),
+    )
+  }
+
   const statusPayload: GameAnalysisStatus = {
     game_id: game.id,
-    status: game.status,
+    status: job?.status ?? (game.status === 'importing' ? 'queued' : game.status),
     move_count: game.move_count,
     positions_total: counts?.positions_total ?? 0,
     positions_evaluated: counts?.positions_evaluated ?? 0,
@@ -618,8 +717,8 @@ gamesRouter.post('/api/games/:id/analyze', async (c) => {
     return c.json({ error: 'Партію не знайдено.', field: 'id', reason: 'not_found' }, 404)
   }
 
-  await c.env.DB.prepare('UPDATE game SET status = ? WHERE id = ?').bind('analyzing', id).run()
-  const ok = await analyzeGame(c.env.DB, id, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL)
+  await enqueue(c.env.DB, id, Date.now(), { reset: true })
+  const ok = await analyzeGame(c.env.DB, id, c.env.EVAL_MODE ?? 'live', c.env.STOCKFISH_URL, { wait: true })
   if (!ok) {
     return c.json({ error: 'Помилка аналізу партії.', field: 'game', reason: 'analysis_failed' }, 500)
   }
@@ -629,7 +728,7 @@ gamesRouter.post('/api/games/:id/analyze', async (c) => {
       g.id,
       g.pgn,
       g.owner_color,
-      g.status,
+      CASE g.status WHEN 'importing' THEN 'queued' ELSE g.status END AS status,
       g.move_count,
       g.created_at,
       COUNT(CASE WHEN mc.category = 'blunder' THEN 1 END) AS blunders,

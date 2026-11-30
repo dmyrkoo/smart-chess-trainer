@@ -1,0 +1,77 @@
+erDiagram
+    direction LR
+
+    users ||--o{ trainer_student : "trainer/student"
+    users ||--o{ game : "owner"
+    users ||--o{ puzzle : "owner"
+    users ||--o{ puzzle_attempt : "solver"
+    users ||--o{ access_denial_log : "actor"
+
+    game ||--o{ game_move : "contains"
+    game ||--|| analysis_job : "queue"
+    position_eval ||--o{ game_move : "before/after"
+    game_move ||--|| move_classification : "classified"
+    move_classification ||--o| puzzle : "generates"
+    puzzle ||--o{ puzzle_attempt : "attempts"
+
+    users {
+        TEXT id PK
+        TEXT role "player|trainer|admin"
+        TEXT token_hash UK
+    }
+    trainer_student {
+        TEXT trainer_id PK,FK
+        TEXT student_id PK,FK
+        INTEGER assigned_at PK
+    }
+    game {
+        TEXT id PK
+        TEXT owner_id FK
+        TEXT status
+        TEXT pgn_hash
+    }
+    position_eval {
+        TEXT position_id PK
+        TEXT fen_norm UK
+        INTEGER zobrist_hash
+        INTEGER eval_cp
+    }
+    game_move {
+        TEXT id PK
+        TEXT game_id FK
+        INTEGER half_move
+        TEXT position_before_id FK
+        TEXT position_after_id FK
+    }
+    move_classification {
+        TEXT id PK
+        TEXT game_move_id UK,FK
+        TEXT category
+        INTEGER eval_loss
+    }
+    puzzle {
+        TEXT id PK
+        TEXT classification_id UK,FK
+        TEXT owner_id FK
+        TEXT origin
+        TEXT correct_move
+    }
+    puzzle_attempt {
+        TEXT id PK
+        TEXT puzzle_id FK
+        TEXT user_id FK
+        INTEGER next_review_at
+        TEXT algorithm
+    }
+    access_denial_log {
+        TEXT id PK
+        TEXT user_id FK
+        TEXT resource
+        INTEGER attempted_at
+    }
+    analysis_job {
+        TEXT game_id PK,FK
+        TEXT status
+        INTEGER attempts
+        INTEGER lease_until
+    }

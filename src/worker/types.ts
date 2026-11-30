@@ -7,8 +7,12 @@ export type Env = {
   FREEBUFF_CLIENT_ID?: string
   FREEBUFF_ISSUER?: string
   APP_ORIGIN: string
-  /** Test-only: 'static' uses the synchronous minimax evaluator (no network). */
-  EVAL_MODE?: 'static' | 'live'
+  /**
+   * 'static' (tests): synchronous minimax, no network.
+   * 'live' (default): Lichess Cloud -> Stockfish HTTP -> minimax.
+   * 'wasm' (opt-in, dev): in-Worker Stockfish WASM -> minimax; needs a SCT_WASM_ENGINE=1 build.
+   */
+  EVAL_MODE?: 'static' | 'live' | 'wasm'
   /** Optional Stockfish HTTP/UCI service endpoint for live evaluation fallback. */
   STOCKFISH_URL?: string
 }

@@ -1,0 +1,31 @@
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'plans/SUPER_MODEL_SUBMISSION_PROMPT.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/components/GamesListPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/e2e/analysis.spec.py', LF will be replaced by CRLF the next time Git touches it
+M	.gitignore
+M	README.md
+M	"docs/SCT_\320\237\320\276\321\217\321\201\320\275\321\216\320\262\320\260\320\273\321\214\320\275\320\260_\320\267\320\260\320\277\320\270\321\201\320\272\320\260.docx"
+M	docs/images/sequence_import_eval.png
+M	package.json
+M	plans/CONTEXT_PRIMER_v7.md
+M	plans/SUPER_MODEL_SUBMISSION_PROMPT.md
+M	src/app/App.tsx
+M	src/app/Board.tsx
+M	src/app/components/FenAnalyzePanel.tsx
+M	src/app/components/GameReviewPanel.tsx
+M	src/app/components/GamesListPanel.tsx
+M	src/shared/eval-adapter.ts
+M	src/shared/sct-types.ts
+M	src/styles.css
+M	src/worker/db/schema.ts
+M	src/worker/index.ts
+M	src/worker/routes/admin.ts
+M	src/worker/routes/games.ts
+M	src/worker/routes/positions.ts
+M	src/worker/types.ts
+M	tests/api.test.ts
+M	tests/e2e/analysis.spec.py
+M	vite.config.ts
+M	wrangler.jsonc

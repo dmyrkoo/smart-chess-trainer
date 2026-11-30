@@ -1,0 +1,39 @@
+
+> chess@0.1.0 test:e2e
+> python tests/e2e/help.spec.py && python tests/e2e/puzzle.spec.py && python tests/e2e/trainer.spec.py && python tests/e2e/analysis.spec.py && python tests/e2e/local_engine.spec.py && python tests/e2e/board_annotations.spec.py
+
+PASS help opens with an accessible name
+PASS Escape closes the dialog and restores focus
+PASS close button closes the dialog
+PASS mobile 768x1024: overflow=0, dialog opens and closes
+PASS mobile 390x844: overflow=0, dialog opens and closes
+PASS mobile 320x568: overflow=0, dialog opens and closes
+PASS help journey, 0 page errors
+PASS player imports a one-puzzle book
+PASS book puzzle is listed in the trainer
+PASS correct move is accepted and rated
+PASS puzzle journey, 0 page errors
+PASS demo trainer opens the trainer cabinet
+PASS trainer links a student
+PASS progress card loads metrics
+PASS period preset refreshes the honest trend
+PASS unlink removes the active link
+PASS local player/trainer/admin role switch and session reload
+PASS trainer journey, 0 page errors
+PASS import responded in 1095ms with status=queued
+PASS review opens while analysis is running
+PASS keyboard arrows navigate review moves
+PASS background analysis completed: 88/88 positions
+PASS games list refreshed after completion
+PASS SetUp review starts at 23... Kg7 and follows 24. Rg1+
+PASS analysis journey, 0 page errors
+PASS toggle defaults off and persists across reload (localStorage sct.localEngine)
+PASS local analysis depth=14 best=h5f7; /api/ requests=0, engine asset requests=2
+PASS toggle off -> server /api/positions/analyze used again
+PASS engine 404 -> Ukrainian fallback notice + server eval rendered, 0 page errors
+PASS right-click e4 toggles highlight on/off
+PASS right-drag e2->e4 toggles arrow on/off
+PASS Shift = red highlight; left-click clears all annotations
+PASS arrow stays attached to e2/e4 after flipping the board
+PASS context menu suppressed on the board only
+PASS a move (position change) clears annotations

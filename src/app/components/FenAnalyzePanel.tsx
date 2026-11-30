@@ -4,6 +4,8 @@ import { Search, LoaderCircle, AlertCircle, Sparkles, ArrowUpDown, Copy, Check, 
 import { Board } from '../Board'
 import { EvalBar } from './EvalBar'
 import { safeJson } from '../lib/safe-json'
+import { analyseLocally, useLocalEngineSetting, LOCAL_ENGINE_FALLBACK_MESSAGE } from '../lib/stockfish-engine'
+import { LocalEngineToggle } from './LocalEngineToggle'
 
 export function FenAnalyzePanel() {
   const [fenInput, setFenInput] = useState('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3')
@@ -17,9 +19,12 @@ export function FenAnalyzePanel() {
     depth: number
     cached?: boolean
     source?: string
+    local?: boolean
   } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [localEngine, setLocalEngine] = useLocalEngineSetting()
 
   const handleAnalyze = async (fenToAnalyze = fenInput) => {
     const trimmed = fenToAnalyze.trim()
@@ -37,6 +42,18 @@ export function FenAnalyzePanel() {
 
     setLoading(true)
     setError('')
+    setNotice('')
+    if (localEngine) {
+      try {
+        const local = await analyseLocally(trimmed)
+        setAnalyzedFen(trimmed)
+        setEvalResult({ ...local, fen: trimmed, local: true })
+        setLoading(false)
+        return
+      } catch {
+        setNotice(LOCAL_ENGINE_FALLBACK_MESSAGE)
+      }
+    }
     try {
       const res = await fetch('/api/positions/analyze', {
         method: 'POST',
@@ -102,6 +119,11 @@ export function FenAnalyzePanel() {
           Оцінити
         </button>
       </div>
+
+      <LocalEngineToggle enabled={localEngine} onChange={setLocalEngine} />
+      {notice && (
+        <p className="local-engine-note" role="status">{notice}</p>
+      )}
 
       {error && (
         <div className="alert alert-error mt-2">
@@ -217,7 +239,7 @@ export function FenAnalyzePanel() {
                     : evalResult.source === 'minimax'
                       ? 'Minimax Alpha-Beta'
                       : evalResult.source === 'stockfish'
-                        ? 'Stockfish'
+                        ? evalResult.local ? 'Stockfish (локально, у браузері)' : 'Stockfish'
                         : 'невідоме'}
                   {evalResult.cached && ' (з кешу D1)'}
                 </span>

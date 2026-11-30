@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import type { Context } from '../types.ts'
 import { hash, normalizeFen, zobristHash } from '../types.ts'
 import { evaluatePosition, evaluatePositionAsync } from '../../shared/eval-adapter.ts'
+import { createEngineForRequest } from '../engine/index.ts'
 
 export const positionsRouter = new Hono<Context>()
 
@@ -78,7 +79,9 @@ positionsRouter.post('/api/positions/analyze', async (c) => {
   const evalRes =
     c.env.EVAL_MODE === 'static'
       ? evaluatePosition(rawFen, 1)
-      : await evaluatePositionAsync(rawFen, 3, { stockfishUrl: c.env.STOCKFISH_URL })
+      : c.env.EVAL_MODE === 'wasm'
+        ? await evaluatePositionAsync(rawFen, 3, { mode: 'wasm', engine: await createEngineForRequest('wasm') })
+        : await evaluatePositionAsync(rawFen, 3, { stockfishUrl: c.env.STOCKFISH_URL })
   const posId = 'pos_' + (await hash(fenNorm)).slice(0, 32)
   const now = Date.now()
 

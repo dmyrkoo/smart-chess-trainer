@@ -83,5 +83,16 @@ adminRouter.get('/api/admin/metrics', async (c) => {
     `SELECT COALESCE(source, 'unknown') AS source, COUNT(*) AS count FROM position_eval GROUP BY source`,
   ).all<{ source: string; count: number }>()
 
-  return c.json({ ...counts, eval_sources: sources || [] })
+  // Durable analysis queue health: stuck = still non-terminal with an expired lease.
+  const queue = await c.env.DB.prepare(`
+    SELECT
+      COUNT(CASE WHEN status = 'queued' THEN 1 END) AS queued,
+      COUNT(CASE WHEN status = 'analyzing' THEN 1 END) AS analyzing,
+      COUNT(CASE WHEN status = 'complete' THEN 1 END) AS complete,
+      COUNT(CASE WHEN status = 'failed' THEN 1 END) AS failed,
+      COUNT(CASE WHEN status = 'analyzing' AND lease_until < ? THEN 1 END) AS stuck
+    FROM analysis_job
+  `).bind(Date.now()).first<{ queued: number; analyzing: number; complete: number; failed: number; stuck: number }>()
+
+  return c.json({ ...counts, eval_sources: sources || [], queue })
 })

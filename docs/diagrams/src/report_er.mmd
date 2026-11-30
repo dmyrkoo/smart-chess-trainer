@@ -1,0 +1,119 @@
+erDiagram
+    direction TB
+
+    users ||--o{ trainer_student : "trainer_id"
+    users ||--o{ trainer_student : "student_id"
+    users ||--o{ game : "owner_id"
+    users ||--o{ puzzle : "owner_id"
+    users ||--o{ puzzle_attempt : "user_id"
+    users ||--o{ access_denial_log : "user_id"
+
+    game ||--o{ game_move : "game_id (CASCADE)"
+    game ||--|| analysis_job : "game_id (CASCADE)"
+    position_eval ||--o{ game_move : "position_before_id"
+    position_eval ||--o{ game_move : "position_after_id"
+    game_move ||--|| move_classification : "game_move_id (CASCADE)"
+    move_classification ||--o| puzzle : "classification_id"
+    puzzle ||--o{ puzzle_attempt : "puzzle_id (CASCADE)"
+
+    users {
+        TEXT id PK
+        TEXT name
+        TEXT role "player | trainer | admin"
+        TEXT token_hash UK
+        INTEGER expires_at
+        INTEGER created_at
+    }
+
+    trainer_student {
+        TEXT trainer_id PK,FK
+        TEXT student_id PK,FK
+        INTEGER assigned_at PK
+        INTEGER expires_at
+    }
+
+    game {
+        TEXT id PK
+        TEXT owner_id FK
+        TEXT pgn
+        TEXT owner_color
+        TEXT status
+        INTEGER move_count
+        TEXT pgn_hash
+        INTEGER created_at
+    }
+
+    position_eval {
+        TEXT position_id PK
+        TEXT fen_norm UK
+        INTEGER zobrist_hash
+        INTEGER eval_cp
+        TEXT best_move
+        INTEGER depth
+        TEXT source
+        TEXT status
+    }
+
+    game_move {
+        TEXT id PK
+        TEXT game_id FK
+        INTEGER half_move
+        TEXT san
+        TEXT uci
+        TEXT position_before_id FK
+        TEXT position_after_id FK
+    }
+
+    move_classification {
+        TEXT id PK
+        TEXT game_move_id UK,FK
+        TEXT category
+        INTEGER eval_loss
+        INTEGER created_at
+    }
+
+    puzzle {
+        TEXT id PK
+        TEXT classification_id UK,FK
+        TEXT owner_id FK
+        TEXT origin "analysis | book"
+        TEXT source_pgn_hash
+        TEXT title
+        TEXT theme
+        TEXT fen
+        TEXT correct_move
+        INTEGER difficulty
+    }
+
+    puzzle_attempt {
+        TEXT id PK
+        TEXT puzzle_id FK
+        TEXT user_id FK
+        TEXT answer
+        INTEGER is_correct
+        TEXT kind "answer | rating"
+        INTEGER next_review_at
+        TEXT algorithm "leitner | sm2"
+        REAL ease_factor
+        INTEGER repetitions
+        INTEGER interval_days
+    }
+
+    access_denial_log {
+        TEXT id PK
+        TEXT user_id FK
+        TEXT resource
+        TEXT reason
+        INTEGER attempted_at
+    }
+
+    analysis_job {
+        TEXT game_id PK,FK
+        TEXT status "queued | analyzing | complete | failed"
+        INTEGER attempts
+        INTEGER max_attempts
+        INTEGER lease_until
+        TEXT last_error
+        INTEGER created_at
+        INTEGER updated_at
+    }

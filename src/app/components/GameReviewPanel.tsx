@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { Chess, type Square } from 'chess.js'
 import {
   ChevronFirst,
@@ -20,6 +20,7 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Clock,
 } from 'lucide-react'
 import { Board } from '../Board'
 import { EvalBar } from './EvalBar'
@@ -28,6 +29,9 @@ import type { GameSummary, GameAnalysisStatus, MoveCategory } from '../../shared
 import { safeJson } from '../lib/safe-json'
 import { isSoundMuted, setSoundMuted, playChessSound, soundKindForSan } from '../lib/sound'
 import { detectEcoOpening } from '../../shared/eco'
+import type { EvalResult } from '../../shared/eval-adapter'
+import { analyseLocally, useLocalEngineSetting, LOCAL_ENGINE_FALLBACK_MESSAGE } from '../lib/stockfish-engine'
+import { LocalEngineToggle } from './LocalEngineToggle'
 
 export interface GameReviewPanelProps {
   game: GameSummary
@@ -59,6 +63,10 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
   const [analysisStatus, setAnalysisStatus] = useState<GameAnalysisStatus | null>(null)
   const [movesError, setMovesError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+  const [localEngine, setLocalEngine] = useLocalEngineSetting()
+  const [localEval, setLocalEval] = useState<(EvalResult & { fen: string }) | null>(null)
+  const [localPending, setLocalPending] = useState(false)
+  const [localNotice, setLocalNotice] = useState('')
 
   const loadMoves = useCallback(async () => {
     try {
@@ -174,7 +182,49 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
     }
   }, [moves, currentIndex])
 
-  // Navigation handlers
+  // Optional in-browser Stockfish for the displayed position only (zero server load).
+  useEffect(() => {
+    if (!localEngine) {
+      setLocalEval(null)
+      setLocalNotice('')
+      return
+    }
+    let cancelled = false
+    setLocalPending(true)
+    setLocalNotice('')
+    const timer = setTimeout(() => {
+      analyseLocally(currentFen)
+        .then((res) => {
+          if (!cancelled) setLocalEval({ ...res, fen: currentFen })
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setLocalEval(null)
+            setLocalNotice(LOCAL_ENGINE_FALLBACK_MESSAGE)
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLocalPending(false)
+        })
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [localEngine, currentFen])
+
+  const localForCurrent = localEval && localEval.fen === currentFen ? localEval : null
+  const shownScoreCp = localForCurrent ? localForCurrent.score_cp : currentScoreCp
+  const shownBestMove = localForCurrent ? localForCurrent.best_move : currentBestMove
+
+  // Navigation handlers. The window keydown listener is re-bound in an effect
+  // (after paint), so a key pressed right after the moves arrive could reach a
+  // handler created while the list was still empty. Reading the length from a
+  // ref synced before paint keeps every handler current.
+  const movesLength = useRef(0)
+  useLayoutEffect(() => {
+    movesLength.current = moves.length
+  }, [moves.length])
   const goFirst = useCallback(() => setCurrentIndex(0), [])
   const goPrev = useCallback(
     () => setCurrentIndex((prev) => (prev !== null && prev > 0 ? prev - 1 : 0)),
@@ -183,14 +233,15 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
   const goNext = useCallback(
     () =>
       setCurrentIndex((prev) =>
-        prev !== null ? Math.min(moves.length - 1, prev + 1) : 0,
+        prev !== null ? Math.min(movesLength.current - 1, prev + 1) : 0,
       ),
-    [moves.length],
+    [],
   )
-  const goLast = useCallback(
-    () => setCurrentIndex(moves.length > 0 ? moves.length - 1 : null),
-    [moves.length],
-  )
+  const goLast = useCallback(() => {
+    const n = movesLength.current
+    // Never clear the selection: an empty list keeps whatever is shown.
+    setCurrentIndex((prev) => (n > 0 ? n - 1 : prev))
+  }, [])
   const toggleAutoplay = useCallback(() => setAutoplay((prev) => !prev), [])
 
   // Autoplay timer
@@ -345,6 +396,12 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
       </div>
 
       {/* Analysis progress / failure (QR-01, FR-08) */}
+      {analysisStatus?.status === 'queued' && (
+        <div className="alert alert-info" role="status" aria-live="polite">
+          <Clock className="w-5 h-5 flex-shrink-0" />
+          <span>Партія у черзі на аналіз…</span>
+        </div>
+      )}
       {analysisStatus?.status === 'analyzing' && (
         <div className="alert alert-info" role="status" aria-live="polite">
           <LoaderCircle className="w-5 h-5 flex-shrink-0 animate-spin" />
@@ -382,7 +439,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
         {/* Board with EvalBar beside it */}
         <div className="board-and-eval-wrapper">
           <EvalBar
-            scoreCp={currentScoreCp}
+            scoreCp={shownScoreCp}
             orientation={boardOrientation}
           />
           <Board
@@ -391,7 +448,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             orientation={boardOrientation}
             turn={currentFen.split(' ')[1] === 'w' ? 'w' : 'b'}
             enabled={false}
-            bestMove={currentBestMove}
+            bestMove={shownBestMove}
             showBestMove={showBestMove}
             onMove={() => { }}
           />
@@ -505,6 +562,21 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
               <ExternalLink className="w-5 h-5" />
             </a>
           </div>
+
+          <LocalEngineToggle enabled={localEngine} onChange={setLocalEngine} />
+          {localEngine && (
+            <p className="local-engine-note" role="status" data-testid="local-engine-status">
+              {localNotice
+                ? localNotice
+                : localPending || !localForCurrent
+                  ? 'Stockfish (локально) аналізує позицію…'
+                  : `Stockfish (локально), глибина ${localForCurrent.depth}: ${
+                      Math.abs(localForCurrent.score_cp) >= 9000
+                        ? localForCurrent.score_cp > 0 ? 'мат білим' : 'мат чорним'
+                        : `${localForCurrent.score_cp > 0 ? '+' : ''}${(localForCurrent.score_cp / 100).toFixed(2)}`
+                    }, кращий хід ${localForCurrent.best_move ?? '—'}`}
+            </p>
+          )}
 
           {/* Current move badge & evaluation info */}
           {currentMove && (

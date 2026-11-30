@@ -1,0 +1,7 @@
+
+> chess@0.1.0 stress:imports
+> node scripts/stress-imports.mjs
+
+(node:4316) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+{"mode":"normal","eval_mode":"static","games":50,"accepted":50,"terminal":50,"complete":50,"failed":0,"stuck":0,"queue":{"queued":0,"analyzing":0,"complete":50,"failed":0,"stuck":0},"p50_ms":116340,"p95_ms":211696,"max_ms":214768,"retries_429":0,"import_p95_ms":6702,"import_p50_ms":5296,"import_max_ms":7245}

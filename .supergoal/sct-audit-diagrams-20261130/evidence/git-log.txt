@@ -1,0 +1,5 @@
+b2dda2e (HEAD -> main, origin/main) chore: clean up root directory, remove prompt dumps and move coursework templates to docs/reference_materials
+2ad8a81 feat: complete SCT pre-defense release with diagrams, local engine bridge and QoL
+61d6d1e fix(app): fix cross-site origin check for localhost and flip board orientation on color select
+3a5af43 feat(qc): complete UI/UX audit, coursework explanatory note docx, and code review
+b8e217f feat(sct): complete Smart Chess Trainer MVP and coursework documentation

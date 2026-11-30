@@ -1,0 +1,2 @@
+valid=100/100 bands={"<1500":34,"1500-2000":33,">2000":33}
+{"n":100,"depth":12,"matched":99,"matchPct":99,"minDepth":12,"meanMs":9,"p95Ms":27,"engineVersion":"19.0.1"}

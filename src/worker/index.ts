@@ -5,7 +5,8 @@ import { hash, logDenial } from './types.ts'
 import { initialize } from './db/schema.ts'
 import { authFor, authMiddleware, authRouter } from './middleware/auth.ts'
 import { checkRateLimit, resetRateLimits } from './middleware/rate-limit.ts'
-import { gamesRouter } from './routes/games.ts'
+import { gamesRouter, runAnalysis } from './routes/games.ts'
+import { sweep } from './queue/analysis-queue.ts'
 import { positionsRouter } from './routes/positions.ts'
 import { puzzlesRouter } from './routes/puzzles.ts'
 import { trainerRouter } from './routes/trainer.ts'
@@ -99,6 +100,17 @@ export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const handler = (req: Request) => Promise.resolve(app.fetch(req, env, ctx))
     return authFor(env)?.wrap(handler)(request) ?? handler(request)
+  },
+  // Optional cron safety net for the durable analysis queue. Correctness does not
+  // depend on it: imports drain via waitUntil and polls rescue orphaned jobs.
+  scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      initialize(env.DB).then(() =>
+        sweep(env.DB, (gameId, onProgress) =>
+          runAnalysis(env.DB, gameId, env.EVAL_MODE ?? 'live', env.STOCKFISH_URL, onProgress),
+        ),
+      ),
+    )
   },
 }
 

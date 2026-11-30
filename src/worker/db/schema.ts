@@ -1,3 +1,5 @@
+import { ANALYSIS_JOB_TABLE_SQL, MAX_ATTEMPTS } from '../queue/analysis-queue.ts'
+
 const initialized = new WeakMap<D1Database, Promise<unknown>>()
 
 const PUZZLE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS puzzle (
@@ -211,6 +213,18 @@ export function initialize(db: D1Database): Promise<unknown> {
            ON puzzle(owner_id, source_pgn_hash)
            WHERE origin = 'book'`,
         ).run()
+
+        // Durable analysis queue (QR-01 at scale). Games left mid-analysis by the old
+        // fire-and-forget waitUntil flow get a queued job so they are recovered.
+        await db.prepare(ANALYSIS_JOB_TABLE_SQL).run()
+        await db.prepare(
+          'CREATE INDEX IF NOT EXISTS idx_analysis_job_status ON analysis_job(status, lease_until)',
+        ).run()
+        await db.prepare(
+          `INSERT INTO analysis_job (game_id, status, attempts, max_attempts, created_at, updated_at)
+           SELECT id, 'queued', 0, ?, ?, ? FROM game WHERE status IN ('importing', 'analyzing')
+           ON CONFLICT(game_id) DO NOTHING`,
+        ).bind(MAX_ATTEMPTS, Date.now(), Date.now()).run()
 
         // D-04: one row per trainer/student pair. Keep the active row if any,
         // otherwise the newest, then enforce it with a unique index.

@@ -1,0 +1,15 @@
+TABLES: ['access_denial_log', 'analysis_job', 'game', 'game_move', 'games', 'move_classification', 'players', 'position_eval', 'puzzle', 'puzzle_attempt', 'trainer_student', 'users']
+users 540
+game 815
+game_move 6704
+position_eval 2474
+move_classification 6704
+puzzle 12157
+puzzle_attempt 67
+trainer_student 66
+access_denial_log 25
+analysis_job 64
+puzzle origin: [('analysis', 3717), ('book', 8440)]
+puzzle source top: [(None, 3717), ('a9bde2f90829d93a22ab57b08c0cc22865badb5efd7b6477b7851e391f48da7e', 44), ('6cf9671145b734ee51080f3502da0992754eb1ea64f624ebc695df5c7e42755d', 8), ('ffb3aff95b78c1a3575eb4fd7547c339c184c2dd6d5dbf316adac5fee3c0f12f', 2), ('ff96ed57ece32a34254f6f96b439c3652bc9f83c86570936ce42e0f4b4b6ca67', 2)]
+due attempts: 67
+games by status: [('complete', 815)]

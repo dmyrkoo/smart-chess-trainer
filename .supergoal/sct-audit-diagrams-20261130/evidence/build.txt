@@ -1,0 +1,38 @@
+
+> chess@0.1.0 build
+> node scripts/copy-engine.mjs && vite build && node scripts/postbuild.mjs
+
+copy-engine: stockfish.js 28230 bytes
+copy-engine: stockfish.wasm 1845971 bytes
+copy-engine: COPYING.txt 35821 bytes
+copy-engine: worker wrapper 29081 bytes + wasm
+[36mvite v8.3.5 [32mbuilding chess environment for production...[36m[39m
+transforming...
+тЬУ 100 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/chess/.vite/manifest.json    0.15 kB тФВ gzip:  0.11 kB
+dist/chess/wrangler.json          1.81 kB тФВ gzip:  0.89 kB
+dist/chess/index.js             282.31 kB тФВ gzip: 72.77 kB тФВ map: 581.22 kB
+
+[32mтЬУ built in 100ms[39m
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+тЬУ 1957 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/client/.assetsignore                                          0.02 kB
+dist/client/index.html                                             0.64 kB тФВ gzip:   0.44 kB
+dist/client/assets/lora-vietnamese-wght-normal-CfJ7gtf3.woff2      8.99 kB
+dist/client/assets/lora-symbols-wght-normal-DQ5VrUkH.woff2        17.24 kB
+dist/client/assets/dm-sans-latin-ext-wght-normal-BOFOeGcA.woff2   18.22 kB
+dist/client/assets/lora-latin-ext-wght-normal-C2Wlntb9.woff2      20.08 kB
+dist/client/assets/lora-cyrillic-wght-normal-UWPuZLjM.woff2       21.23 kB
+dist/client/assets/lora-cyrillic-ext-wght-normal-YcVxMP-u.woff2   23.63 kB
+dist/client/assets/lora-math-wght-normal-sOy7rEfW.woff2           29.24 kB
+dist/client/assets/dm-sans-latin-wght-normal-Xz1IZZA0.woff2       36.93 kB
+dist/client/assets/lora-latin-wght-normal-BiLcIKcI.woff2          37.78 kB
+dist/client/assets/index-DNzn24VT.css                             47.40 kB тФВ gzip:  11.57 kB
+dist/client/assets/index-CbdqpGjI.js                             352.30 kB тФВ gzip: 109.92 kB
+
+[32mтЬУ built in 592ms[39m

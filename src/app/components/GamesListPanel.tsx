@@ -1,4 +1,4 @@
-import { Swords, Eye, LoaderCircle, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Swords, Eye, LoaderCircle, AlertTriangle, CheckCircle2, Clock } from 'lucide-react'
 import type { GameSummary } from '../../shared/sct-types.ts'
 
 export interface GamesListPanelProps {
@@ -80,7 +80,11 @@ export function GamesListPanel({
                     <>
                       <AlertTriangle className="w-4 h-4" /> Помилка аналізу
                     </>
-                  ) : g.status === 'analyzing' || g.status === 'importing' ? (
+                  ) : g.status === 'queued' || g.status === 'importing' ? (
+                    <>
+                      <Clock className="w-4 h-4" /> У черзі
+                    </>
+                  ) : g.status === 'analyzing' ? (
                     <>
                       <LoaderCircle className="w-4 h-4 animate-spin" /> Аналізуємо…
                     </>

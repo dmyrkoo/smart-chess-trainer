@@ -16,3 +16,8 @@ lecture15.txt
 "Лекція 15 Рекомендаційні ситеми.pdf"
 session-*.md
 .idea/
+
+# Stockfish GPL-3 engine assets (copied from node_modules by scripts/copy-engine.mjs)
+public/engine/
+src/worker/engine/generated/*
+!src/worker/engine/generated/stockfish.d.mts

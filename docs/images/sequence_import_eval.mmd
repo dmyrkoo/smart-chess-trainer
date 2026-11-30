@@ -1,0 +1,52 @@
+---
+title: "Діаграма послідовності: імпорт PGN, стійка черга аналізу та каскад оцінки (QR-01)"
+---
+sequenceDiagram
+    autonumber
+    actor U as Користувач
+    participant A as React 19 SPA
+    participant W as Hono Worker
+    participant D as Cloudflare D1
+    participant L as Lichess Cloud
+    participant S as Stockfish (HTTP / WASM)
+    participant M as Minimax Fallback
+
+    U->>A: Вставка PGN
+    A->>W: POST /api/games/import
+    W->>D: batch: INSERT game + positions + analysis_job (queued)
+    W-->>A: 201 Created, status: queued
+    par Фоновий аналіз (waitUntil → drainGame, ≤ 2 на ізолят)
+        W->>D: claim: UPDATE analysis_job SET analyzing, lease 60 с (лише один переможець)
+        loop Хвилі по 6 позицій (heartbeat продовжує lease)
+            W->>L: GET /api/cloud-eval
+            alt Lichess OK
+                L-->>W: score_cp, best_move
+            else Тайм-аут або 404
+                W->>S: Stockfish HTTP / in-Worker WASM (EVAL_MODE=wasm)
+                alt Stockfish OK
+                    S-->>W: score_cp, best_move
+                else Офлайн
+                    W->>M: evaluatePosition (Alpha-Beta)
+                end
+            end
+            W->>D: UPSERT position_eval
+        end
+        W->>D: класифікація ходів + вправи (ідемпотентно)
+        alt Успіх
+            W->>D: analysis_job = complete, game = complete
+        else Помилка (спроба < 3)
+            W->>D: analysis_job = queued (повтор)
+        else 3 невдалі спроби
+            W->>D: analysis_job = failed
+        end
+    and Опитування UI
+        loop Кожні 1000 мс
+            A->>W: GET /api/games/:id/status
+            W->>D: SELECT analysis_job
+            opt Черга «застрягла» (queued > 5 с або lease прострочено)
+                W->>W: rescue: waitUntil(drainGame)
+            end
+            W-->>A: status (queued / analyzing / complete / failed), evaluated/total
+        end
+    end
+    A-->>U: Огляд партії + EvalChart

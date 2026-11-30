@@ -1,0 +1,32 @@
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'plans/SUPER_MODEL_SUBMISSION_PROMPT.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/components/GamesListPanel.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/e2e/analysis.spec.py', LF will be replaced by CRLF the next time Git touches it
+ .gitignore                                         |   5 +
+ README.md                                          |  31 +++-
+ ...0\320\277\320\270\321\201\320\272\320\260.docx" | Bin 1908439 -> 2071054 bytes
+ docs/images/sequence_import_eval.png               | Bin 240831 -> 329313 bytes
+ package.json                                       |  17 ++-
+ plans/CONTEXT_PRIMER_v7.md                         |  23 ++-
+ plans/SUPER_MODEL_SUBMISSION_PROMPT.md             |  18 +--
+ src/app/App.tsx                                    |   2 +-
+ src/app/Board.tsx                                  |  96 +++++++++++-
+ src/app/components/FenAnalyzePanel.tsx             |  24 ++-
+ src/app/components/GameReviewPanel.tsx             |  68 ++++++++-
+ src/app/components/GamesListPanel.tsx              |   8 +-
+ src/shared/eval-adapter.ts                         |  37 ++++-
+ src/shared/sct-types.ts                            |   3 +-
+ src/styles.css                                     |  35 +++++
+ src/worker/db/schema.ts                            |  14 ++
+ src/worker/index.ts                                |  14 +-
+ src/worker/routes/admin.ts                         |  13 +-
+ src/worker/routes/games.ts                         | 169 ++++++++++++++++-----
+ src/worker/routes/positions.ts                     |   5 +-
+ src/worker/types.ts                                |   8 +-
+ tests/api.test.ts                                  |   8 +-
+ tests/e2e/analysis.spec.py                         |   4 +-
+ vite.config.ts                                     |   2 +
+ wrangler.jsonc                                     |   4 +-
+ 25 files changed, 523 insertions(+), 85 deletions(-)

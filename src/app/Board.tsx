@@ -1,6 +1,17 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Color, type Square, type PieceSymbol } from 'chess.js'
 import { Piece } from './Piece'
+import {
+  ANNOTATION_COLORS,
+  EMPTY_ANNOTATIONS,
+  annotationColor,
+  arrowGeometry,
+  isEmpty,
+  squareCenter,
+  toggleArrow,
+  toggleHighlight,
+  type Annotations,
+} from './lib/annotations'
 
 const names = {
   p: 'pawn',
@@ -47,6 +58,13 @@ export function Board({
   } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const chess = useMemo(() => new Chess(fen), [fen])
+  const [annotations, setAnnotations] = useState<Annotations>(EMPTY_ANNOTATIONS)
+  const rightStart = useRef<Square | null>(null)
+
+  // Annotations belong to a position: any move (FEN change) clears them.
+  useEffect(() => {
+    setAnnotations(EMPTY_ANNOTATIONS)
+  }, [fen])
 
   const positions = useMemo(() => {
     // Give pieces stable identities across moves, captures, castling and promotion
@@ -176,6 +194,15 @@ export function Board({
         className="chess-board"
         role="group"
         aria-label="Chessboard"
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          if (event.button === 2) {
+            rightStart.current = atPointer(event.clientX, event.clientY)
+          } else if (event.button === 0) {
+            rightStart.current = null
+            if (!isEmpty(annotations)) setAnnotations(EMPTY_ANNOTATIONS)
+          }
+        }}
         onPointerMove={(event) => {
           if (!drag) return
           setDrag({
@@ -191,6 +218,18 @@ export function Board({
           })
         }}
         onPointerUp={(event) => {
+          if (event.button === 2) {
+            const from = rightStart.current
+            rightStart.current = null
+            const to = atPointer(event.clientX, event.clientY)
+            if (from && to) {
+              const color = annotationColor(event)
+              setAnnotations((prev) =>
+                from === to ? toggleHighlight(prev, from, color) : toggleArrow(prev, from, to, color),
+              )
+            }
+            return
+          }
           if (!drag) return
           if (drag.moving) {
             const to = atPointer(event.clientX, event.clientY)
@@ -272,6 +311,61 @@ export function Board({
               opacity="0.85"
               markerEnd="url(#best-move-marker)"
             />
+          </svg>
+        )}
+
+        {/* User annotations (right-click highlights, right-drag arrows) */}
+        {!isEmpty(annotations) && (
+          <svg className="board-annotations-layer" viewBox="0 0 800 800" aria-hidden="true">
+            <defs>
+              {(Object.keys(ANNOTATION_COLORS) as (keyof typeof ANNOTATION_COLORS)[]).map((c) => (
+                <marker
+                  key={c}
+                  id={`annotation-head-${c}`}
+                  markerWidth="4"
+                  markerHeight="4"
+                  refX="2"
+                  refY="2"
+                  orient="auto"
+                >
+                  <polygon points="0 0, 4 2, 0 4" fill={ANNOTATION_COLORS[c]} />
+                </marker>
+              ))}
+            </defs>
+            {annotations.highlights.map((h) => {
+              const c = squareCenter(h.square, orientation)
+              return (
+                <circle
+                  key={`h-${h.square}`}
+                  data-testid={`annotation-highlight-${h.square}`}
+                  cx={c.x}
+                  cy={c.y}
+                  r={44}
+                  fill="none"
+                  stroke={ANNOTATION_COLORS[h.color]}
+                  strokeWidth={8}
+                  opacity={0.8}
+                />
+              )
+            })}
+            {annotations.arrows.map((a) => {
+              const g = arrowGeometry(a.from, a.to, orientation)
+              return (
+                <line
+                  key={`a-${a.from}-${a.to}`}
+                  data-testid={`annotation-arrow-${a.from}-${a.to}`}
+                  x1={g.x1}
+                  y1={g.y1}
+                  x2={g.x2}
+                  y2={g.y2}
+                  stroke={ANNOTATION_COLORS[a.color]}
+                  strokeWidth={15}
+                  strokeLinecap="round"
+                  opacity={0.8}
+                  markerEnd={`url(#annotation-head-${a.color})`}
+                />
+              )
+            })}
           </svg>
         )}
 

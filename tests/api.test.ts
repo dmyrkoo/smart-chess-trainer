@@ -190,7 +190,7 @@ describe('SCT API — import & review (UC-01, FR-01/03/04/08)', () => {
     })
     after(() => env.DB.close())
 
-    it('imports a small PGN fast (201 analyzing) and completes in the background', async () => {
+    it('imports a small PGN fast (201 queued) and completes in the background', async () => {
         const c = new Client(env)
         await c.session()
         const started = Date.now()
@@ -201,8 +201,8 @@ describe('SCT API — import & review (UC-01, FR-01/03/04/08)', () => {
         const elapsed = Date.now() - started
         assert.equal(res.status, 201)
         const summary = res.body as { id: string; status: string; move_count: number }
-        // QR-01: the response must not wait for analysis.
-        assert.equal(summary.status, 'analyzing')
+        // QR-01: the response must not wait for analysis; the durable job is queued.
+        assert.equal(summary.status, 'queued')
         assert.equal(summary.move_count, 7)
         assert.ok(elapsed < 3_000, `import response took ${elapsed}ms`)
 
@@ -398,6 +398,8 @@ describe('SCT API — puzzle security (D-01 IDOR, D-10 UCI, answer leak)', () =>
             body: { pgn: SCHOLARS_MATE, color: 'b' },
         })
         const gameId = (imported.body as { id: string }).id
+        // Analysis runs on the durable background queue; wait for it like a client would.
+        await owner.waitForComplete(gameId)
 
         const list = await owner.request(`/api/games/${gameId}/puzzles`)
         const puzzles = list.body as Array<Record<string, unknown>>

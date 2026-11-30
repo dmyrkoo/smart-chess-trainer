@@ -1,0 +1,73 @@
+## main...origin/main
+ M .gitignore
+A  .supergoal/sct-wasm-queue-arrows-0bibxS/ROADMAP.md
+A  .supergoal/sct-wasm-queue-arrows-0bibxS/STATE.md
+A  .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-6.md
+ M README.md
+M  VERIFICATION_SUMMARY.md
+ M "docs/SCT_\320\237\320\276\321\217\321\201\320\275\321\216\320\262\320\260\320\273\321\214\320\275\320\260_\320\267\320\260\320\277\320\270\321\201\320\272\320\260.docx"
+M  "docs/SCT_\320\237\320\276\321\217\321\201\320\275\321\216\320\262\320\260\320\273\321\214\320\275\320\260_\320\267\320\260\320\277\320\270\321\201\320\272\320\260.pdf"
+A  docs/SUPERGOAL_AUDIT_AND_DIAGRAMS.md
+A  docs/bench/queue-stress.md
+A  docs/bench/stockfish-wasm-bench.md
+A  docs/images/sequence_import_eval.mmd
+ M docs/images/sequence_import_eval.png
+ M package.json
+MM plans/CONTEXT_PRIMER_v7.md
+ M plans/SUPER_MODEL_SUBMISSION_PROMPT.md
+A  scripts/fetch-bench-fixture.mjs
+A  scripts/stress-imports.mjs
+ M src/app/App.tsx
+ M src/app/Board.tsx
+ M src/app/components/FenAnalyzePanel.tsx
+ M src/app/components/GameReviewPanel.tsx
+ M src/app/components/GamesListPanel.tsx
+ M src/shared/eval-adapter.ts
+ M src/shared/sct-types.ts
+ M src/styles.css
+ M src/worker/db/schema.ts
+ M src/worker/index.ts
+ M src/worker/routes/admin.ts
+ M src/worker/routes/games.ts
+ M src/worker/routes/positions.ts
+ M src/worker/types.ts
+ M tests/api.test.ts
+ M tests/e2e/analysis.spec.py
+A  tests/fixtures/lichess-bench-100.json
+ M vite.config.ts
+ M wrangler.jsonc
+?? .supergoal/sct-audit-diagrams-20261130/
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/PROTOCOL.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/THINKING.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/applied-memories.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/applied-skills.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/clean.sh
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-1.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-2.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-3.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-4.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-5.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-7.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-8.md
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/repo-state.sh
+?? .supergoal/sct-wasm-queue-arrows-0bibxS/tools.md
+?? THIRD_PARTY_NOTICES.md
+?? docs/backup/
+?? docs/bench/worker-bundle-size.md
+?? docs/images/board_annotations.png
+?? package-lock.json
+?? scripts/bench-engine.mjs
+?? scripts/copy-engine.mjs
+?? scripts/engine-node.mjs
+?? src/app/components/LocalEngineToggle.tsx
+?? src/app/lib/annotations.ts
+?? src/app/lib/stockfish-engine.ts
+?? src/shared/uci.ts
+?? src/worker/engine/
+?? src/worker/queue/
+?? tests/annotations.test.ts
+?? tests/e2e/board_annotations.spec.py
+?? tests/e2e/local_engine.spec.py
+?? tests/queue.test.ts
+?? tests/uci.test.ts
+?? tests/wasm-mode.test.ts

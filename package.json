@@ -4,14 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "node scripts/copy-engine.mjs && vite --host 0.0.0.0",
     "dev:realtime": "wrangler dev --local -c freebuff-realtime/wrangler.jsonc --inspector-port 9234",
-    "build": "vite build && node scripts/postbuild.mjs",
+    "build": "node scripts/copy-engine.mjs && vite build && node scripts/postbuild.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/sct.test.ts tests/api.test.ts tests/chess-conformance.test.ts tests/puzzle-conformance.test.ts",
-    "test:e2e": "python tests/e2e/help.spec.py && python tests/e2e/puzzle.spec.py && python tests/e2e/trainer.spec.py && python tests/e2e/analysis.spec.py",
+    "test": "node --test tests/sct.test.ts tests/api.test.ts tests/chess-conformance.test.ts tests/puzzle-conformance.test.ts tests/uci.test.ts tests/wasm-mode.test.ts tests/queue.test.ts tests/annotations.test.ts",
+    "test:e2e": "python tests/e2e/help.spec.py && python tests/e2e/puzzle.spec.py && python tests/e2e/trainer.spec.py && python tests/e2e/analysis.spec.py && python tests/e2e/local_engine.spec.py && python tests/e2e/board_annotations.spec.py",
     "perf": "node scripts/perf-qr01.mjs",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "bench:engine": "node scripts/bench-engine.mjs --depth 12",
+    "stress:imports": "node scripts/stress-imports.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.8",
@@ -21,7 +23,8 @@
     "hono": "^4.13.0",
     "lucide-react": "^1.60.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "stockfish": "19.0.1"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.64.0",

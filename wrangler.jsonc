@@ -7,5 +7,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "chess", "database_id": "00000000-0000-0000-0000-000000000000" }],
   "durable_objects": { "bindings": [{ "name": "REALTIME", "class_name": "FreebuffRealtime", "script_name": "freebuff-sites-realtime-local" }] },
   "vars": { "APP_ORIGIN": "http://127.0.0.1:5184" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Safety-net sweep for the durable analysis queue (src/worker/queue/analysis-queue.ts).
+  "triggers": { "crons": ["*/5 * * * *"] }
 }

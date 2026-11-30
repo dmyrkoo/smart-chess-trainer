@@ -111,7 +111,7 @@ export function App() {
 
   // QR-01: poll while any game is still being analyzed, then stop.
   const hasPendingAnalysis = games.some(
-    (g) => g.status === 'analyzing' || g.status === 'importing',
+    (g) => g.status === 'queued' || g.status === 'analyzing' || g.status === 'importing',
   )
 
   useEffect(() => {

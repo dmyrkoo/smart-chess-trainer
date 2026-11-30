@@ -1,0 +1,13 @@
+A	.supergoal/sct-wasm-queue-arrows-0bibxS/ROADMAP.md
+A	.supergoal/sct-wasm-queue-arrows-0bibxS/STATE.md
+A	.supergoal/sct-wasm-queue-arrows-0bibxS/phases/phase-6.md
+M	VERIFICATION_SUMMARY.md
+M	"docs/SCT_\320\237\320\276\321\217\321\201\320\275\321\216\320\262\320\260\320\273\321\214\320\275\320\260_\320\267\320\260\320\277\320\270\321\201\320\272\320\260.pdf"
+A	docs/SUPERGOAL_AUDIT_AND_DIAGRAMS.md
+A	docs/bench/queue-stress.md
+A	docs/bench/stockfish-wasm-bench.md
+A	docs/images/sequence_import_eval.mmd
+M	plans/CONTEXT_PRIMER_v7.md
+A	scripts/fetch-bench-fixture.mjs
+A	scripts/stress-imports.mjs
+A	tests/fixtures/lichess-bench-100.json

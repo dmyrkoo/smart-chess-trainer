@@ -411,14 +411,47 @@ export async function fetchStockfishEval(
 
 export const DEFAULT_STOCKFISH_URL = 'https://stockfish.online/api/s/v2.php'
 
+/** A local UCI engine (e.g. Stockfish WASM inside the Worker) that the adapter can drive. */
+export interface EngineLike {
+  analyse(fen: string, depth: number, timeoutMs: number): Promise<EvalResult>
+}
+
+export const WASM_DEFAULT_DEPTH = 12
+
 /**
- * Unified evaluation: Lichess Cloud -> Stockfish HTTP/UCI (STOCKFISH_URL or default) -> alpha-beta Minimax.
+ * Unified evaluation.
+ * - mode 'live' (default): Lichess Cloud -> Stockfish HTTP/UCI (STOCKFISH_URL or default) -> alpha-beta Minimax.
+ * - mode 'wasm' (opt-in, dev): local Stockfish WASM engine -> alpha-beta Minimax. No network.
  */
 export async function evaluatePositionAsync(
   fen: string,
   fallbackDepth = 3,
-  options: { timeoutMs?: number; retries?: number; stockfishUrl?: string } = {},
+  options: {
+    timeoutMs?: number
+    retries?: number
+    stockfishUrl?: string
+    mode?: 'live' | 'wasm'
+    engine?: EngineLike | null
+    engineDepth?: number
+    engineTimeoutMs?: number
+  } = {},
 ): Promise<EvalResult> {
+  if (options.mode === 'wasm') {
+    if (options.engine) {
+      try {
+        const res = await options.engine.analyse(
+          fen,
+          options.engineDepth ?? WASM_DEFAULT_DEPTH,
+          options.engineTimeoutMs ?? 20000,
+        )
+        if (res.best_move || res.depth > 0) return res
+      } catch {
+        // Engine crashed or timed out: fall through to the deterministic minimax.
+      }
+    }
+    return evaluatePosition(fen, fallbackDepth)
+  }
+
   const cloud = await fetchLichessCloudEval(
     fen,
     options.timeoutMs ?? 1500,
