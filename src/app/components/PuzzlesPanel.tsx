@@ -1,3 +1,4 @@
+import { useLanguage } from '../language'
 import { useEffect, useState } from 'react'
 import { type Square } from 'chess.js'
 import {
@@ -18,6 +19,7 @@ import { MyTrainers } from './MyTrainers'
 const themeLabel = (theme: string) => (THEME_UA as Record<string, string>)[theme] ?? theme
 
 export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: string; initialForYou?: boolean } = {}) {
+  const { t, language } = useLanguage()
   const [puzzles, setPuzzles] = useState<PuzzleView[]>([])
   const [currentIdx, setCurrentIdx] = useState(0)
   const [solvedState, setSolvedState] = useState<'idle' | 'correct' | 'wrong'>('idle')
@@ -60,7 +62,7 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
     const qs = query ? `?${query}` : ''
     fetch(`/api/puzzles/due${qs}`)
       .then((res) => {
-        if (!res.ok) throw new Error('Не вдалося завантажити вправи.')
+        if (!res.ok) throw new Error(t("Не вдалося завантажити вправи."))
         return res.json() as Promise<{ items: PuzzleView[] }>
       })
       .then(({ items }) => {
@@ -70,7 +72,7 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
         setLoading(false)
       })
       .catch((err) => {
-        setLoadError((err as Error).message || 'Не вдалося завантажити вправи.')
+        setLoadError((err as Error).message || t("Не вдалося завантажити вправи."))
         setLoading(false)
       })
 
@@ -129,13 +131,13 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
           setBoardFen(data.next_fen)
           setCurrentPly(data.next_ply)
           setSolvedState('idle')
-          setStepNotice('Правильно! Хід суперника виконано — знайдіть наступний хід комбінації.')
+          setStepNotice(t("Правильно! Хід суперника виконано — знайдіть наступний хід комбінації."))
           return
         }
         setStepNotice('')
         setSolvedState('correct')
         if (data.next_review_at) {
-          setNextReviewDate(new Date(data.next_review_at).toLocaleDateString('uk-UA'))
+          setNextReviewDate(new Date(data.next_review_at).toLocaleDateString(language === 'en' ? 'en-GB' : 'uk-UA'))
         }
       } else {
         setSolvedState('wrong')
@@ -160,7 +162,7 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
       const data = (await res.json()) as { next_review_at?: number }
       setRatingSubmitted(true)
       if (data.next_review_at) {
-        setNextReviewDate(new Date(data.next_review_at).toLocaleDateString('uk-UA'))
+        setNextReviewDate(new Date(data.next_review_at).toLocaleDateString(language === 'en' ? 'en-GB' : 'uk-UA'))
       }
       setTimeout(() => {
         nextPuzzle()
@@ -190,15 +192,15 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
     <div className="panel puzzles-panel">
       <div className="panel-header">
         <div>
-          <h2>Тактичний тренажер (інтервальне повторення)</h2>
+          <h2>{t("Тактичний тренажер (інтервальне повторення)")}</h2>
           <p className="panel-desc">
-            Вправи з ваших зівків і тактичних помилок, а також з імпортованих PGN-книг.
+            {t("Вправи з ваших зівків і тактичних помилок, а також з імпортованих PGN-книг.")}
           </p>
         </div>
 
         {/* Algorithm + origin filter */}
         <div className="algorithm-switcher" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-          <span className="text-xs text-muted-foreground mr-1">Джерело:</span>
+          <span className="text-xs text-muted-foreground mr-1">{t("Джерело:")}</span>
           {(['for_you', 'all', 'analysis', 'book'] as const).map((opt) => (
             <button
               key={opt}
@@ -206,20 +208,20 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
               className={`btn-choice btn-sm ${originFilter === opt ? 'active' : ''}`}
               onClick={() => setOriginFilter(opt)}
             >
-              {opt === 'for_you' ? 'Для вас' : opt === 'all' ? 'Усі' : opt === 'analysis' ? 'З партій' : 'З книг'}
+              {opt === 'for_you' ? t("Для вас") : opt === 'all' ? t("Усі") : opt === 'analysis' ? t("З партій") : t("З книг")}
             </button>
           ))}
           {themeFilter && (
             <button
               type="button"
               className="btn-choice btn-sm active"
-              aria-label={`Прибрати фільтр теми ${themeLabel(themeFilter)}`}
+              aria-label={`${t("Прибрати фільтр теми")} ${t(themeLabel(themeFilter))}`}
               onClick={() => setThemeFilter(null)}
             >
-              Тема: {themeLabel(themeFilter)} ✕
+              {t("Тема:") + " "}{t(themeLabel(themeFilter))} ✕
             </button>
           )}
-          <span className="text-xs text-muted-foreground ml-2 mr-1">Алгоритм:</span>
+          <span className="text-xs text-muted-foreground ml-2 mr-1">{t("Алгоритм:")}</span>
           <button
             type="button"
             className={`btn-choice btn-sm ${algorithm === 'sm2' ? 'active' : ''}`}
@@ -232,7 +234,7 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
             className={`btn-choice btn-sm ${algorithm === 'leitner' ? 'active' : ''}`}
             onClick={() => setAlgorithm('leitner')}
           >
-            Лейтнер (5 рівнів)
+            {t("Лейтнер (5 рівнів)")}
           </button>
         </div>
       </div>
@@ -248,29 +250,29 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
       />
 
       {loading ? (
-        <div className="p-8 text-center text-muted-foreground">Завантаження вправ…</div>
+        <div className="p-8 text-center text-muted-foreground">{t("Завантаження вправ…")}</div>
       ) : loadError ? (
         <div className="alert alert-error" role="alert">
           <XCircle className="w-5 h-5 flex-shrink-0" />
           <div>
             <strong>{loadError}</strong>
-            <p className="text-sm mt-1">Перевірте з’єднання та спробуйте ще раз.</p>
+            <p className="text-sm mt-1">{t("Перевірте з’єднання та спробуйте ще раз.")}</p>
             <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => loadPuzzles()}>
-              Повторити
+              {t("Повторити")}
             </button>
           </div>
         </div>
       ) : puzzles.length === 0 ? (
         <div className="empty-state p-8">
           <Sparkles className="w-12 h-12 empty-icon" />
-          <h3>Усі вправи на сьогодні розв’язано!</h3>
-          <p>Імпортуйте нові партії або повертайтесь згідно з графіком інтервальних повторень.</p>
+          <h3>{t("Усі вправи на сьогодні розв’язано!")}</h3>
+          <p>{t("Імпортуйте нові партії або повертайтесь згідно з графіком інтервальних повторень.")}</p>
         </div>
       ) : (
         <div className="puzzle-solve-layout">
           <div className="puzzle-board-area">
             <div className="puzzle-turn-indicator">
-              Хід {turn === 'w' ? '⚪ Білих' : '⚫ Чорних'} — знайдіть найкраще рішення
+              {t("Хід") + " "}{turn === 'w' ? t("⚪ Білих") : t("⚫ Чорних")}{" " + t("— знайдіть найкраще рішення")}
             </div>
             <Board
               fen={activeFen}
@@ -285,23 +287,23 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
           <div className="puzzle-details-card">
             <div className="puzzle-card-header">
               <span className="puzzle-index">
-                Вправа {currentIdx + 1} з {puzzles.length}
+                {t("Вправа") + " "}{currentIdx + 1}{" " + t("з") + " "}{puzzles.length}
               </span>
               <span className="puzzle-difficulty">
-                Складність: {'★'.repeat(currentPuzzle.difficulty)}
+                {t("Складність:") + " "}{'★'.repeat(currentPuzzle.difficulty)}
               </span>
             </div>
 
             {(currentPuzzle.title || (currentPuzzle.theme && currentPuzzle.theme !== 'quiet')) && (
               <div className="puzzle-book-meta">
                 {currentPuzzle.title && <strong>{currentPuzzle.title}</strong>}
-                {currentPuzzle.theme && currentPuzzle.theme !== 'quiet' && <span>Тема: {themeLabel(currentPuzzle.theme)}</span>}
+                {currentPuzzle.theme && currentPuzzle.theme !== 'quiet' && <span>{t("Тема:") + " "}{t(themeLabel(currentPuzzle.theme))}</span>}
               </div>
             )}
 
             {solvedState === 'idle' && (
               <div className="puzzle-prompt">
-                <p>{stepNotice || "Зробіть хід на дошці для розв’язання вправи."}</p>
+                <p>{stepNotice || t("Зробіть хід на дошці для розв’язання вправи.")}</p>
               </div>
             )}
 
@@ -309,8 +311,8 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
               <div className="puzzle-result wrong">
                 <XCircle className="w-6 h-6 mr-2 text-red-400" />
                 <div>
-                  <strong>Неправильний хід!</strong>
-                  <p className="text-sm">Спробуйте ще раз або проаналізуйте позицію.</p>
+                  <strong>{t("Неправильний хід!")}</strong>
+                  <p className="text-sm">{t("Спробуйте ще раз або проаналізуйте позицію.")}</p>
                 </div>
               </div>
             )}
@@ -319,10 +321,10 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
               <div className="puzzle-result correct">
                 <CheckCircle2 className="w-6 h-6 mr-2 text-emerald-400" />
                 <div>
-                  <strong>Блискуче! Хід правильний.</strong>
+                  <strong>{t("Блискуче! Хід правильний.")}</strong>
                   {nextReviewDate && (
                     <p className="text-sm text-emerald-300">
-                      Наступне повторення заплановано на: {nextReviewDate}
+                      {t("Наступне повторення заплановано на:") + " "}{nextReviewDate}
                     </p>
                   )}
                 </div>
@@ -332,39 +334,39 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
             {/* SM-2 Anki 4-button grading */}
             {solvedState === 'correct' && algorithm === 'sm2' && !ratingSubmitted && (
               <div className="sm2-grading-box mt-4">
-                <span className="sm2-title">Оцініть легкість пригадування:</span>
+                <span className="sm2-title">{t("Оцініть легкість пригадування:")}</span>
                 <div className="sm2-buttons-grid">
                   <button
                     type="button"
                     className="btn-sm2 again"
                     onClick={() => handleSM2Rating('again')}
                   >
-                    <span>Знову</span>
-                    <small>1 день</small>
+                    <span>{t("Знову")}</span>
+                    <small>{t("1 день")}</small>
                   </button>
                   <button
                     type="button"
                     className="btn-sm2 hard"
                     onClick={() => handleSM2Rating('hard')}
                   >
-                    <span>Важко</span>
-                    <small>3 дні</small>
+                    <span>{t("Важко")}</span>
+                    <small>{t("3 дні")}</small>
                   </button>
                   <button
                     type="button"
                     className="btn-sm2 good"
                     onClick={() => handleSM2Rating('good')}
                   >
-                    <span>Добре</span>
-                    <small>6 днів</small>
+                    <span>{t("Добре")}</span>
+                    <small>{t("6 днів")}</small>
                   </button>
                   <button
                     type="button"
                     className="btn-sm2 easy"
                     onClick={() => handleSM2Rating('easy')}
                   >
-                    <span>Легко</span>
-                    <small>15+ днів</small>
+                    <span>{t("Легко")}</span>
+                    <small>{t("15+ днів")}</small>
                   </button>
                 </div>
               </div>
@@ -376,7 +378,7 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
                 className="btn btn-primary mt-6 w-full"
                 onClick={nextPuzzle}
               >
-                Наступна вправа <ChevronRight className="w-4 h-4 ml-1" />
+                {t("Наступна вправа") + " "}<ChevronRight className="w-4 h-4 ml-1" />
               </button>
             )}
           </div>
@@ -388,27 +390,27 @@ export function PuzzlesPanel({ initialTheme, initialForYou }: { initialTheme?: s
         <div className="schedule-buckets-section mt-8">
           <h3>
             <Calendar className="w-5 h-5 inline-block mr-2" />
-            Календар повторень (Всього на обліку: {schedule.total})
+            {t("Календар повторень (Всього на обліку:") + " "}{schedule.total})
           </h3>
           <div className="buckets-grid">
             <div className="bucket-card">
-              <span className="bucket-name">Прострочено</span>
+              <span className="bucket-name">{t("Прострочено")}</span>
               <span className="bucket-count text-red-400">{schedule.buckets.overdue.length}</span>
             </div>
             <div className="bucket-card">
-              <span className="bucket-name">Сьогодні</span>
+              <span className="bucket-name">{t("Сьогодні")}</span>
               <span className="bucket-count text-orange-400">{schedule.buckets.today.length}</span>
             </div>
             <div className="bucket-card">
-              <span className="bucket-name">Завтра</span>
+              <span className="bucket-name">{t("Завтра")}</span>
               <span className="bucket-count text-yellow-400">{schedule.buckets.tomorrow.length}</span>
             </div>
             <div className="bucket-card">
-              <span className="bucket-name">Цього тижня</span>
+              <span className="bucket-name">{t("Цього тижня")}</span>
               <span className="bucket-count text-blue-400">{schedule.buckets.this_week.length}</span>
             </div>
             <div className="bucket-card">
-              <span className="bucket-name">Пізніше</span>
+              <span className="bucket-name">{t("Пізніше")}</span>
               <span className="bucket-count text-emerald-400">{schedule.buckets.later.length}</span>
             </div>
           </div>

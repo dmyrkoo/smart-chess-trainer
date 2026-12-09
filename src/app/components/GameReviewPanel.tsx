@@ -1,3 +1,4 @@
+import { useLanguage } from '../language'
 import { formatUkPercent } from '../lib/format-uk'
 import { useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { Chess, type Square } from 'chess.js'
@@ -55,6 +56,7 @@ interface ReviewMove {
 }
 
 export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPanelProps) {
+  const { t } = useLanguage()
   const [moves, setMoves] = useState<ReviewMove[]>([])
   const [currentIndex, setCurrentIndex] = useState<number | null>(null)
   const [autoplay, setAutoplay] = useState(false)
@@ -74,7 +76,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
     try {
       const res = await fetch(`/api/games/${game.id}/moves`)
       const data = (await res.json()) as ReviewMove[] & { error?: string }
-      if (!res.ok) throw new Error(data.error || 'Не вдалося завантажити ходи.')
+      if (!res.ok) throw new Error(data.error || t("Не вдалося завантажити ходи."))
       setMoves(Array.isArray(data) ? data : [])
       // Keep the move the user is reviewing when a background poll refreshes
       // the list; only the first load should jump to the start.
@@ -100,7 +102,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
         const res = await fetch(`/api/games/${game.id}/status`)
         const data = (await res.json()) as GameAnalysisStatus & { error?: string }
         if (!active) return
-        if (!res.ok) throw new Error(data.error || 'Не вдалося отримати статус аналізу.')
+        if (!res.ok) throw new Error(data.error || t("Не вдалося отримати статус аналізу."))
         setAnalysisStatus(data)
         if (data.status === 'complete') {
           await loadMoves()
@@ -129,8 +131,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
         body: '{}',
       })
       if (!res.ok) {
-        const data = await safeJson<Record<string, never>>(res, 'Не вдалося повторити аналіз.')
-        throw new Error(data.error || 'Не вдалося повторити аналіз.')
+        const data = await safeJson<Record<string, never>>(res, t("Не вдалося повторити аналіз."))
+        throw new Error(data.error || t("Не вдалося повторити аналіз."))
       }
       setRefreshKey((key) => key + 1)
     } catch (err) {
@@ -371,7 +373,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
       {/* Top summary bar */}
       <div className="review-topbar">
         <button type="button" className="btn btn-secondary" onClick={onBack}>
-          ← До списку партій
+          {t("← До списку партій")}
         </button>
         <div className="review-stats-pills">
           {ecoOpening && (
@@ -380,10 +382,10 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             </span>
           )}
           <span className="stat-pill blunder">
-            <Flame className="w-3.5 h-3.5 mr-1" /> {game.blunders} зівків
+            <Flame className="w-3.5 h-3.5 mr-1" /> {game.blunders}{" " + t("зівків")}
           </span>
           <span className="stat-pill mistake">
-            <AlertTriangle className="w-3.5 h-3.5 mr-1" /> {game.mistakes} помилок
+            <AlertTriangle className="w-3.5 h-3.5 mr-1" /> {game.mistakes}{" " + t("помилок")}
           </span>
           {game.puzzle_count > 0 && onSolvePuzzles && (
             <button
@@ -391,7 +393,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
               className="btn btn-primary btn-sm"
               onClick={onSolvePuzzles}
             >
-              <Sparkles className="w-3.5 h-3.5 mr-1" /> Тренувати тактику ({game.puzzle_count})
+              <Sparkles className="w-3.5 h-3.5 mr-1" />{" " + t("Тренувати тактику (")}{game.puzzle_count})
             </button>
           )}
         </div>
@@ -401,14 +403,14 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
       {analysisStatus?.status === 'queued' && (
         <div className="alert alert-info" role="status" aria-live="polite">
           <Clock className="w-5 h-5 flex-shrink-0" />
-          <span>Партія у черзі на аналіз…</span>
+          <span>{t("Партія у черзі на аналіз…")}</span>
         </div>
       )}
       {analysisStatus?.status === 'analyzing' && (
         <div className="alert alert-info" role="status" aria-live="polite">
           <LoaderCircle className="w-5 h-5 flex-shrink-0 animate-spin" />
           <span>
-            Аналізуємо партію… {analysisStatus.positions_evaluated}/{analysisStatus.positions_total} позицій
+            {t("Аналізуємо партію…") + " "}{analysisStatus.positions_evaluated}/{analysisStatus.positions_total}{" " + t("позицій")}
             {analysisStatus.positions_total > 0 &&
               ` (${formatUkPercent((analysisStatus.positions_evaluated / analysisStatus.positions_total) * 100, 0)})`}
           </span>
@@ -419,12 +421,12 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
         <div className="alert alert-error" role="alert">
           <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <div>
-            <strong>Не вдалося завершити аналіз партії.</strong>
+            <strong>{t("Не вдалося завершити аналіз партії.")}</strong>
             <p className="text-sm mt-1">
-              Ходи збережено. Спробуйте повторити аналіз або імпортуйте партію ще раз.
+              {t("Ходи збережено. Спробуйте повторити аналіз або імпортуйте партію ще раз.")}
             </p>
             <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={retryAnalysis}>
-              <RefreshCw className="w-4 h-4 mr-1" /> Повторити аналіз
+              <RefreshCw className="w-4 h-4 mr-1" />{" " + t("Повторити аналіз")}
             </button>
           </div>
         </div>
@@ -463,8 +465,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className="btn-icon"
-              title="На початок (ArrowUp)"
-              aria-label="На початок"
+              title={t("На початок (ArrowUp)")}
+              aria-label={t("На початок")}
               onClick={goFirst}
               disabled={currentIndex === 0}
             >
@@ -473,8 +475,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className="btn-icon"
-              title="Попередній хід (ArrowLeft)"
-              aria-label="Попередній хід"
+              title={t("Попередній хід (ArrowLeft)")}
+              aria-label={t("Попередній хід")}
               onClick={goPrev}
               disabled={currentIndex === 0}
             >
@@ -483,8 +485,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className={`btn-icon ${autoplay ? 'active' : ''}`}
-              title="Автовідтворення (пробіл)"
-              aria-label={autoplay ? 'Зупинити' : 'Автовідтворення'}
+              title={t("Автовідтворення (пробіл)")}
+              aria-label={autoplay ? t("Зупинити") : t("Автовідтворення")}
               onClick={toggleAutoplay}
             >
               {autoplay ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
@@ -492,8 +494,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className="btn-icon"
-              title="Наступний хід (ArrowRight)"
-              aria-label="Наступний хід"
+              title={t("Наступний хід (ArrowRight)")}
+              aria-label={t("Наступний хід")}
               onClick={goNext}
               disabled={currentIndex === moves.length - 1}
             >
@@ -502,8 +504,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className="btn-icon"
-              title="В кінець (ArrowDown)"
-              aria-label="В кінець"
+              title={t("В кінець (ArrowDown)")}
+              aria-label={t("В кінець")}
               onClick={goLast}
               disabled={currentIndex === moves.length - 1}
             >
@@ -512,8 +514,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className={`btn-icon ml-auto ${showBestMove ? 'active' : ''}`}
-              title="Показати найкращий хід"
-              aria-label="Показати найкращий хід"
+              title={t("Показати найкращий хід")}
+              aria-label={t("Показати найкращий хід")}
               onClick={() => setShowBestMove((prev) => !prev)}
             >
               {showBestMove ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
@@ -521,8 +523,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className={`btn-icon ${flipped ? 'active' : ''}`}
-              title="Перевернути дошку (F)"
-              aria-label="Перевернути дошку"
+              title={t("Перевернути дошку (F)")}
+              aria-label={t("Перевернути дошку")}
               onClick={() => setFlipped((prev) => !prev)}
             >
               <ArrowUpDown className="w-5 h-5" />
@@ -530,8 +532,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className={`btn-icon ${!muted ? 'active' : ''}`}
-              title={muted ? 'Увімкнути звук' : 'Вимкнути звук'}
-              aria-label={muted ? 'Увімкнути звук' : 'Вимкнути звук'}
+              title={muted ? t("Увімкнути звук") : t("Вимкнути звук")}
+              aria-label={muted ? t("Увімкнути звук") : t("Вимкнути звук")}
               onClick={() => {
                 const next = !muted
                 setMuted(next)
@@ -543,8 +545,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             <button
               type="button"
               className="btn-icon"
-              title="Копіювати FEN"
-              aria-label="Копіювати FEN"
+              title={t("Копіювати FEN")}
+              aria-label={t("Копіювати FEN")}
               onClick={() => {
                 navigator.clipboard?.writeText(currentFen).catch(() => {})
                 setCopiedFen(true)
@@ -555,8 +557,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             </button>
             <a
               className="btn-icon"
-              title="Відкрити позицію в Lichess"
-              aria-label="Відкрити позицію в Lichess"
+              title={t("Відкрити позицію в Lichess")}
+              aria-label={t("Відкрити позицію в Lichess")}
               href={`https://lichess.org/analysis/${encodeURIComponent(currentFen)}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -565,8 +567,8 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             </a>
             <a
               className="btn-icon"
-              title="Експорт PGN з анотаціями"
-              aria-label="Експорт PGN з анотаціями"
+              title={t("Експорт PGN з анотаціями")}
+              aria-label={t("Експорт PGN з анотаціями")}
               href={`/api/games/${game.id}/export`}
               download
             >
@@ -580,12 +582,12 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
               {localNotice
                 ? localNotice
                 : localPending || !localForCurrent
-                  ? 'Stockfish (локально) аналізує позицію…'
-                  : `Stockfish (локально), глибина ${localForCurrent.depth}: ${
+                  ? t("Stockfish (локально) аналізує позицію…")
+                  : `${t("Stockfish (локально), глибина")} ${localForCurrent.depth}: ${
                       Math.abs(localForCurrent.score_cp) >= 9000
-                        ? localForCurrent.score_cp > 0 ? 'мат білим' : 'мат чорним'
+                        ? localForCurrent.score_cp > 0 ? t("мат білим") : t("мат чорним")
                         : `${localForCurrent.score_cp > 0 ? '+' : ''}${(localForCurrent.score_cp / 100).toFixed(2)}`
-                    }, кращий хід ${localForCurrent.best_move ?? '—'}`}
+                    }, ${t("кращий хід")} ${localForCurrent.best_move ?? '—'}`}
             </p>
           )}
 
@@ -599,17 +601,17 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
                 </span>
                 {currentMove.category && (
                   <span className={`badge badge-${currentMove.category}`}>
-                    {currentMove.category}
+                    {t(currentMove.category)}
                   </span>
                 )}
               </div>
               <div className="current-move-details">
-                <span>Оцінка: <strong>{((currentMove.eval_cp ?? 0) / 100).toFixed(1)}</strong></span>
+                <span>{t("Оцінка:") + " "}<strong>{((currentMove.eval_cp ?? 0) / 100).toFixed(1)}</strong></span>
                 {currentMove.eval_loss !== undefined && currentMove.eval_loss > 0 && (
-                  <span className="text-red-400">Втрата: -{(currentMove.eval_loss / 100).toFixed(1)}</span>
+                  <span className="text-red-400">{t("Втрата: -")}{(currentMove.eval_loss / 100).toFixed(1)}</span>
                 )}
                 {currentMove.best_move && showBestMove && (
-                  <span className="text-emerald-400">Кращий: {currentMove.best_move}</span>
+                  <span className="text-emerald-400">{t("Кращий:") + " "}{currentMove.best_move}</span>
                 )}
               </div>
               {currentMove.explanation && (

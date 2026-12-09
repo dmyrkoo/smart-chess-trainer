@@ -1,5 +1,6 @@
+import { useLanguage } from '../language'
 import { gameForms, pluralUk } from '../lib/format-uk'
-import { useState, useCallback, useRef } from 'react'
+import { useState, useRef } from 'react'
 import { Upload, FileUp, Sparkles, AlertCircle, Layers } from 'lucide-react'
 import { splitMultiPgn } from '../../shared/pgn-parser.ts'
 import type { GameSummary } from '../../shared/sct-types.ts'
@@ -56,6 +57,7 @@ const SAMPLE_BOOK = `[Event "Мат у 1: остання горизонталь"
 1. e8=Q`
 
 export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }: ImportPanelProps) {
+  const { t, language } = useLanguage()
   const [mode, setMode] = useState<'games' | 'book'>('games')
   const [pgnText, setPgnText] = useState('')
   const [color, setColor] = useState<'w' | 'b'>('w')
@@ -70,7 +72,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
 
   const handleFile = (file: File) => {
     if (!file.name.endsWith('.pgn') && !file.name.endsWith('.txt')) {
-      setError('Підтримуються тільки файли .pgn або .txt.')
+      setError(t("Підтримуються тільки файли .pgn або .txt."))
       return
     }
     const reader = new FileReader()
@@ -83,11 +85,15 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         if (mode === 'book') {
           setImportNotice(
             count > 1
-              ? `У файлі ${pluralUk(count, ['запис', 'записи', 'записів'])}. Імпортуємо ті, що містять [SetUp "1"] і [FEN].`
-              : 'Файл завантажено. Перевірте, що він містить [SetUp "1"] і [FEN].',
+              ? language === 'en'
+                ? `${count} entries. Import includes entries with [SetUp "1"] and [FEN].`
+                : `У файлі ${pluralUk(count, ['запис', 'записи', 'записів'])}. Імпортуємо ті, що містять [SetUp "1"] і [FEN].`
+              : t("Файл завантажено. Перевірте, що він містить [SetUp \"1\"] і [FEN]."),
           )
         } else if (count > 1) {
-          setImportNotice(`У файлі ${pluralUk(count, gameForms)}. Натисніть «Імпортувати всі» для пакетного завантаження.`)
+          setImportNotice(language === 'en'
+            ? `${count} games. Choose “Import all” to import the file.`
+            : `У файлі ${pluralUk(count, gameForms)}. Натисніть «Імпортувати всі» для пакетного завантаження.`)
         } else {
           setImportNotice('')
         }
@@ -96,17 +102,17 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
     reader.readAsText(file)
   }
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setIsDragging(false)
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       handleFile(e.dataTransfer.files[0])
     }
-  }, [])
+  }
 
   const submitSingle = async () => {
     if (!pgnText.trim()) {
-      setError('Введіть або перетягніть PGN запис партії.')
+      setError(t("Введіть або перетягніть PGN запис партії."))
       return
     }
     setBusy(true)
@@ -117,8 +123,8 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pgn: pgnText, color }),
       })
-      const data = await safeJson<GameSummary>(res, 'Помилка імпорту партії.')
-      if (!res.ok) throw new Error(data.error || 'Помилка імпорту партії.')
+      const data = await safeJson<GameSummary>(res, t("Помилка імпорту партії."))
+      if (!res.ok) throw new Error(data.error || t("Помилка імпорту партії."))
       onImportSuccess(data)
     } catch (err) {
       setError((err as Error).message)
@@ -137,13 +143,13 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pgn: pgnText, color }),
       })
-      const data = await safeJson<{ games?: GameSummary[] }>(res, 'Помилка пакетного імпорту.')
-      if (!res.ok) throw new Error(data.error || 'Помилка пакетного імпорту.')
+      const data = await safeJson<{ games?: GameSummary[] }>(res, t("Помилка пакетного імпорту."))
+      if (!res.ok) throw new Error(data.error || t("Помилка пакетного імпорту."))
       if (data.games && data.games.length > 0) {
         if (onBatchSuccess) onBatchSuccess(data.games)
         onImportSuccess(data.games[0])
       } else {
-        setError('Не вдалося імпортувати жодної партії з файлу.')
+        setError(t("Не вдалося імпортувати жодної партії з файлу."))
       }
     } catch (err) {
       setError((err as Error).message)
@@ -154,7 +160,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
 
   const submitBook = async () => {
     if (!pgnText.trim()) {
-      setError('Введіть PGN-книгу вправ або перетягніть її сюди.')
+      setError(t("Введіть PGN-книгу вправ або перетягніть її сюди."))
       return
     }
     setBusy(true)
@@ -170,10 +176,12 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         imported_count?: number
         duplicates_count?: number
         invalid_count?: number
-      }>(res, 'Не вдалося імпортувати книгу вправ.')
-      if (!res.ok) throw new Error(data.error || 'Не вдалося імпортувати книгу вправ.')
+      }>(res, t("Не вдалося імпортувати книгу вправ."))
+      if (!res.ok) throw new Error(data.error || t("Не вдалося імпортувати книгу вправ."))
       setImportNotice(
-        `Готово: додано вправ — ${data.imported_count ?? 0}, дублікатів — ${data.duplicates_count ?? 0}, з помилками — ${data.invalid_count ?? 0}.`,
+        language === 'en'
+          ? `Imported: ${data.imported_count ?? 0}. Duplicates: ${data.duplicates_count ?? 0}. Invalid: ${data.invalid_count ?? 0}.`
+          : `Готово: додано вправ — ${data.imported_count ?? 0}, дублікатів — ${data.duplicates_count ?? 0}, з помилками — ${data.invalid_count ?? 0}.`,
       )
       setPgnText('')
       onBookImported?.()
@@ -188,16 +196,16 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
     <div className="panel import-panel">
       <div className="panel-header">
         <div>
-          <h2>{mode === 'book' ? 'Імпорт книги вправ' : 'Імпорт партій та навчальних баз'}</h2>
+          <h2>{mode === 'book' ? t("Імпорт книги вправ") : t("Імпорт партій та навчальних баз")}</h2>
           <p className="panel-desc">
             {mode === 'book'
-              ? 'Завантажте PGN-книгу, де кожна вправа має [SetUp "1"], [FEN] і ходи-розв’язки в основній лінії.'
-              : 'Завантажуйте окремі партії або багатопартійні PGN-книги: перетягніть файл, виберіть його або завантажте з Lichess чи Chess.com.'}
+              ? t("Завантажте PGN-книгу, де кожна вправа має [SetUp \"1\"], [FEN] і ходи-розв’язки в основній лінії.")
+              : t("Завантажуйте окремі партії або багатопартійні PGN-книги: перетягніть файл, виберіть його або завантажте з Lichess чи Chess.com.")}
           </p>
         </div>
       </div>
 
-      <div className="import-mode-toggle" role="tablist" aria-label="Режим імпорту">
+      <div className="import-mode-toggle" role="tablist" aria-label={t("Режим імпорту")}>
         <button
           type="button"
           role="tab"
@@ -209,7 +217,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
             setImportNotice('')
           }}
         >
-          Партії
+          {t("Партії")}
         </button>
         <button
           type="button"
@@ -222,7 +230,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
             setImportNotice('')
           }}
         >
-          Книга вправ (PGN)
+          {t("Книга вправ (PGN)")}
         </button>
       </div>
 
@@ -264,18 +272,18 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         />
         <FileUp className="w-10 h-10 dropzone-icon" />
         <div className="dropzone-text">
-          <strong>Перетягніть сюди файл .pgn</strong> або натисніть для вибору з диска
+          <strong>{t("Перетягніть сюди файл .pgn")}</strong>{" " + t("або натисніть для вибору з диска")}
         </div>
         <span className="dropzone-hint">
           {mode === 'book'
-            ? 'Кожна вправа: [SetUp "1"], [FEN "…"], тема та ходи-розв’язки'
-            : 'Підтримуються окремі партії та багатопартійні PGN-книги'}
+            ? t("Кожна вправа: [SetUp \"1\"], [FEN \"…\"], тема та ходи-розв’язки")
+            : t("Підтримуються окремі партії та багатопартійні PGN-книги")}
         </span>
       </div>
 
       {/* Manual PGN textarea */}
       <div className="form-group mt-4">
-        <label htmlFor="pgn-textarea">Текст PGN або FEN:</label>
+        <label htmlFor="pgn-textarea">{t("Текст PGN або FEN:")}</label>
         <textarea
           id="pgn-textarea"
           rows={7}
@@ -293,25 +301,25 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
       <div className="import-controls">
         {mode === 'games' ? (
           <div className="color-selector">
-            <span>Грати/аналізувати за:</span>
+            <span>{t("Грати/аналізувати за:")}</span>
             <button
               type="button"
               className={`btn-choice ${color === 'w' ? 'active' : ''}`}
               onClick={() => setColor('w')}
             >
-              ⚪ Білі
+              {t("⚪ Білі")}
             </button>
             <button
               type="button"
               className={`btn-choice ${color === 'b' ? 'active' : ''}`}
               onClick={() => setColor('b')}
             >
-              ⚫ Чорні
+              {t("⚫ Чорні")}
             </button>
           </div>
         ) : (
           <p className="panel-desc import-book-hint">
-            Вправи з книги з’являться у розділі «Вправи» та підпадають під розклад повторень.
+            {t("Вправи з книги з’являться у розділі «Вправи» та підпадають під розклад повторень.")}
           </p>
         )}
 
@@ -324,7 +332,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               onClick={submitBook}
             >
               <Layers className="w-4 h-4 mr-2" />
-              {busy ? 'Імпортування…' : 'Імпортувати книгу вправ'}
+              {busy ? t("Імпортування…") : t("Імпортувати книгу вправ")}
             </button>
           ) : isMultiPgn ? (
             <button
@@ -334,7 +342,9 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               onClick={submitBatch}
             >
               <Layers className="w-4 h-4 mr-2" />
-              {busy ? 'Імпортування…' : `Імпортувати всі (${pluralUk(detectedGames.length, gameForms)})`}
+              {busy ? t("Імпортування…") : language === 'en'
+                ? `Import all (${detectedGames.length} games)`
+                : `Імпортувати всі (${pluralUk(detectedGames.length, gameForms)})`}
             </button>
           ) : (
             <button
@@ -344,7 +354,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               onClick={submitSingle}
             >
               <Upload className="w-4 h-4 mr-2" />
-              {busy ? 'Аналіз…' : 'Імпортувати та проаналізувати'}
+              {busy ? t("Аналіз…") : t("Імпортувати та проаналізувати")}
             </button>
           )}
         </div>
@@ -353,7 +363,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
       {/* Quick samples */}
       {mode === 'book' ? (
         <div className="sample-presets">
-          <span className="sample-label">Спробувати приклад:</span>
+          <span className="sample-label">{t("Спробувати приклад:")}</span>
           <button
             type="button"
             className="btn-pill"
@@ -363,12 +373,12 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               setImportNotice('')
             }}
           >
-            <Sparkles className="w-3.5 h-3.5 mr-1" /> Книга з 3 вправ
+            <Sparkles className="w-3.5 h-3.5 mr-1" />{" " + t("Книга з 3 вправ")}
           </button>
         </div>
       ) : (
         <div className="sample-presets">
-          <span className="sample-label">Спробувати шедеври:</span>
+          <span className="sample-label">{t("Спробувати шедеври:")}</span>
           <button
             type="button"
             className="btn-pill"
@@ -379,7 +389,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               setImportNotice('')
             }}
           >
-            <Sparkles className="w-3.5 h-3.5 mr-1" /> Оперна партія (Морфі)
+            <Sparkles className="w-3.5 h-3.5 mr-1" />{" " + t("Оперна партія (Морфі)")}
           </button>
           <button
             type="button"
@@ -391,7 +401,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               setImportNotice('')
             }}
           >
-            <Sparkles className="w-3.5 h-3.5 mr-1" /> Безсмертна партія Каспарова
+            <Sparkles className="w-3.5 h-3.5 mr-1" />{" " + t("Безсмертна партія Каспарова")}
           </button>
         </div>
       )}

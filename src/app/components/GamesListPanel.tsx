@@ -1,3 +1,4 @@
+import { useLanguage } from '../language'
 import { Swords, Eye, LoaderCircle, AlertTriangle, CheckCircle2, Clock } from 'lucide-react'
 import type { GameSummary } from '../../shared/sct-types.ts'
 import { MistakeStatsCard, type TrainTarget } from './MistakeStatsCard'
@@ -26,6 +27,7 @@ export function GamesListPanel({
   onImportClick,
   onTrain,
 }: GamesListPanelProps) {
+  const { t, language } = useLanguage()
   const totalCount = total ?? games.length
   const totalPages = Math.max(1, Math.ceil(totalCount / limit))
   const currentPage = Math.floor(offset / limit) + 1
@@ -33,10 +35,10 @@ export function GamesListPanel({
     return (
       <div className="panel empty-state">
         <Swords className="w-12 h-12 empty-icon" />
-        <h3>Немає імпортованих партій</h3>
-        <p>Імпортуйте одну або кілька партій у форматі PGN, щоб почати аналіз.</p>
+        <h3>{t("Немає імпортованих партій")}</h3>
+        <p>{t("Імпортуйте одну або кілька партій у форматі PGN, щоб почати аналіз.")}</p>
         <button type="button" className="btn btn-primary mt-4" onClick={onImportClick}>
-          Імпортувати PGN
+          {t("Імпортувати PGN")}
         </button>
       </div>
     )
@@ -46,11 +48,11 @@ export function GamesListPanel({
     <div className="panel games-list-panel">
       <div className="panel-header">
         <div>
-          <h2>Ваші партії ({totalCount})</h2>
-          <p className="panel-desc">Оберіть партію для детального аналізу, перегляду помилок та тренування тактики.</p>
+          <h2>{t("Ваші партії (")}{totalCount})</h2>
+          <p className="panel-desc">{t("Оберіть партію для детального аналізу, перегляду помилок та тренування тактики.")}</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={onImportClick}>
-          + Додати партію
+          {t("+ Додати партію")}
         </button>
       </div>
 
@@ -59,7 +61,7 @@ export function GamesListPanel({
 
       <div className="games-grid">
         {games.map((g, idx) => {
-          const dateStr = new Date(g.created_at).toLocaleDateString('uk-UA', {
+          const dateStr = new Date(g.created_at).toLocaleDateString(language === 'en' ? 'en-GB' : 'uk-UA', {
             day: 'numeric',
             month: 'short',
             year: 'numeric',
@@ -74,10 +76,10 @@ export function GamesListPanel({
             >
               <div className="game-card-header">
                 <span className="game-card-title">
-                  Партія #{totalCount - offset - idx}
+                  {t("Партія #")}{totalCount - offset - idx}
                 </span>
                 <span className={`color-badge ${isWhite ? 'white' : 'black'}`}>
-                  {isWhite ? '⚪ Білі' : '⚫ Чорні'}
+                  {isWhite ? t("⚪ Білі") : t("⚫ Чорні")}
                 </span>
               </div>
 
@@ -85,19 +87,19 @@ export function GamesListPanel({
                 <div className={`game-status game-status-${g.status}`} role="status">
                   {g.status === 'failed' ? (
                     <>
-                      <AlertTriangle className="w-4 h-4" /> Помилка аналізу
+                      <AlertTriangle className="w-4 h-4" />{" " + t("Помилка аналізу")}
                     </>
                   ) : g.status === 'queued' || g.status === 'importing' ? (
                     <>
-                      <Clock className="w-4 h-4" /> У черзі
+                      <Clock className="w-4 h-4" />{" " + t("У черзі")}
                     </>
                   ) : g.status === 'analyzing' ? (
                     <>
-                      <LoaderCircle className="w-4 h-4 animate-spin" /> Аналізуємо…
+                      <LoaderCircle className="w-4 h-4 animate-spin" />{" " + t("Аналізуємо…")}
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="w-4 h-4" /> Готово
+                      <CheckCircle2 className="w-4 h-4" />{" " + t("Готово")}
                     </>
                   )}
                 </div>
@@ -105,23 +107,23 @@ export function GamesListPanel({
 
               <div className="game-card-body">
                 <div className="game-metric">
-                  <span className="metric-label">Ходів:</span>
+                  <span className="metric-label">{t("Ходів:")}</span>
                   <span className="metric-value">{Math.ceil(g.move_count / 2)}</span>
                 </div>
                 <div className="game-metric">
-                  <span className="metric-label">Зівків:</span>
+                  <span className="metric-label">{t("Зівків:")}</span>
                   <span className={`metric-value ${g.blunders > 0 ? 'text-red-400 font-bold' : ''}`}>
                     {g.blunders}
                   </span>
                 </div>
                 <div className="game-metric">
-                  <span className="metric-label">Помилок:</span>
+                  <span className="metric-label">{t("Помилок:")}</span>
                   <span className={`metric-value ${g.mistakes > 0 ? 'text-orange-400' : ''}`}>
                     {g.mistakes}
                   </span>
                 </div>
                 <div className="game-metric">
-                  <span className="metric-label">Вправ:</span>
+                  <span className="metric-label">{t("Вправ:")}</span>
                   <span className="metric-value font-semibold text-emerald-400">
                     {g.puzzle_count}
                   </span>
@@ -135,18 +137,18 @@ export function GamesListPanel({
                     <button
                       type="button"
                       className="btn-link"
-                      aria-label={`Видалити партію ${totalCount - offset - idx}`}
+                      aria-label={`${t("Видалити партію")} ${totalCount - offset - idx}`}
                       style={{ color: '#b91c1c' }}
                       onClick={(e) => {
                         e.stopPropagation()
                         onDeleteGame(g.id)
                       }}
                     >
-                      Видалити
+                      {t("Видалити")}
                     </button>
                   )}
                   <button type="button" className="btn-link">
-                    <Eye className="w-4 h-4 mr-1" /> Аналіз
+                    <Eye className="w-4 h-4 mr-1" />{" " + t("Аналіз")}
                   </button>
                 </div>
               </div>
@@ -174,10 +176,10 @@ export function GamesListPanel({
             disabled={offset === 0}
             onClick={() => onPageChange(Math.max(0, offset - limit))}
           >
-            ← Попередня
+            {t("← Попередня")}
           </button>
           <span className="text-sm text-muted-foreground">
-            Сторінка {currentPage} з {totalPages}
+            {t("Сторінка") + " "}{currentPage}{" " + t("з") + " "}{totalPages}
           </span>
           <button
             type="button"
@@ -185,7 +187,7 @@ export function GamesListPanel({
             disabled={offset + limit >= totalCount}
             onClick={() => onPageChange(offset + limit)}
           >
-            Наступна →
+            {t("Наступна →")}
           </button>
         </div>
       )}

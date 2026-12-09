@@ -1,3 +1,4 @@
+import { useLanguage } from './language'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -72,6 +73,7 @@ const NAV_ITEMS: { panel: Panel; label: string; icon: typeof Upload }[] = [
 // ── App ──────────────────────────────────────────────────────────
 
 export function App() {
+  const { t, language, setLanguage } = useLanguage()
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
@@ -162,7 +164,7 @@ export function App() {
         <a
           className="brand"
           href="/"
-          aria-label="Smart Chess Trainer — на головну"
+          aria-label={t("Smart Chess Trainer — на головну")}
           onClick={(e) => {
             e.preventDefault()
             navigate('import')
@@ -175,7 +177,7 @@ export function App() {
             sct<span className="brand-period">.</span>
           </span>
         </a>
-        <nav aria-label="Головна навігація">
+        <nav aria-label={t("Головна навігація")}>
           {NAV_ITEMS.map(({ panel: p, label, icon: Icon }) => (
             <button
               key={p}
@@ -183,7 +185,7 @@ export function App() {
               onClick={() => navigate(p)}
             >
               <Icon size={19} />
-              {label}
+              {t(label)}
               {p === 'import' && <ArrowRight className="nav-arrow" size={16} />}
             </button>
           ))}
@@ -193,7 +195,7 @@ export function App() {
               onClick={() => navigate('trainer')}
             >
               <Trophy size={19} />
-              Прогрес учнів
+              {t("Прогрес учнів")}
             </button>
           )}
           {role === 'admin' && (
@@ -202,7 +204,7 @@ export function App() {
               onClick={() => navigate('audit')}
             >
               <ShieldAlert size={19} />
-              Аудит безпеки
+              {t("Аудит безпеки")}
             </button>
           )}
         </nav>
@@ -213,21 +215,21 @@ export function App() {
             onClick={() => setHelpOpen(true)}
           >
             <CircleHelp size={18} />
-            Довідка
+            {t("Довідка")}
           </button>
           <div className="account">
             <div className="account-avatar">
               {(session?.name || 'Г').slice(0, 1)}
             </div>
             <div>
-              <strong>{session?.signedIn ? session.name : 'Гість'}</strong>
+              <strong>{session?.signedIn ? session.name : t("Гість")}</strong>
               {session?.signedIn ? (
                 <form method="post" action="/auth/freebuff/signout">
-                  <button>Вийти</button>
+                  <button>{t("Вийти")}</button>
                 </form>
               ) : session?.authEnabled ? (
                 <a href={signIn}>
-                  Увійти через Freebuff <ArrowRight size={12} />
+                  {t("Увійти через Freebuff") + " "}<ArrowRight size={12} />
                 </a>
               ) : null}
             </div>
@@ -239,17 +241,22 @@ export function App() {
       <main>
         <header className="page-header">
           <div>
-            <span className="eyebrow">{meta.subtitle}</span>
-            <h1>{meta.title}</h1>
+            <span className="eyebrow">{t(meta.subtitle)}</span>
+            <h1>{t(meta.title)}</h1>
           </div>
           <div className="header-actions">
+            <select className="btn btn-secondary btn-sm" aria-label="Language / Мова" value={language}
+              onChange={(event) => setLanguage(event.target.value === "en" ? "en" : "uk")}>
+              <option value="uk" lang="uk">Українська</option>
+              <option value="en" lang="en">English</option>
+            </select>
             <span className="quiet-badge">
               <i /> Smart Chess Trainer
             </span>
             <button
               className="icon-button"
-              aria-label="Змінити кольори дошки"
-              title="Змінити кольори дошки"
+              aria-label={t("Змінити кольори дошки")}
+              title={t("Змінити кольори дошки")}
               onClick={() => setTheme((theme + 1) % 3)}
             >
               <Palette size={19} />
@@ -262,7 +269,7 @@ export function App() {
             <span>{error}</span>
             <button
               className="icon-button"
-              aria-label="Закрити помилку"
+              aria-label={t("Закрити помилку")}
               onClick={() => setError('')}
             >
               ×
@@ -271,12 +278,12 @@ export function App() {
         )}
 
         {session?.authEnabled === false && isDemoHost(location.hostname) && (
-          <label className="demo-role">Демо-роль{' '}
+          <label className="demo-role">{t("Демо-роль")}{' '}
             <select value={role} disabled={switchingRole}
               onChange={(event) => void switchDemoRole(event.target.value as UserRole)}>
-              <option value="player">Учень</option>
-              <option value="trainer">Тренер</option>
-              <option value="admin">Адміністратор</option>
+              <option value="player">{t("Учень")}</option>
+              <option value="trainer">{t("Тренер")}</option>
+              <option value="admin">{t("Адміністратор")}</option>
             </select>
           </label>
         )}
