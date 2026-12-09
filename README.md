@@ -146,6 +146,7 @@ npm run stress:imports -- --restart-drill
 ```
 
 Детальні інструкції для ручного тестування: [`docs/FRIENDS_TEST_GUIDE.md`](docs/FRIENDS_TEST_GUIDE.md).
+Актуальна версія для тестування й подальшої розробки — [sct-public](https://github.com/dmyrkoo/sct-public).
 
 ---
 
