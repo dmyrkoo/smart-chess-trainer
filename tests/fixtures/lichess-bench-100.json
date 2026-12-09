@@ -1,0 +1,1421 @@
+[
+ {
+  "id": "4J6zX",
+  "fen": "8/7p/6p1/n3k1P1/8/1pK1P3/1B5P/8 w - - 0 41",
+  "best": "c3b4",
+  "rating": 938,
+  "themes": [
+   "endgame",
+   "master",
+   "short",
+   "discoveredAttack",
+   "discoveredCheck",
+   "crushing"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "U1NIi",
+  "fen": "2r2rk1/2q1bppn/1np1p3/1p6/p2P1P2/P3P2R/1PQ1N1PP/R1B3K1 w - - 0 18",
+  "best": "c2h7",
+  "rating": 772,
+  "themes": [
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Xni6G",
+  "fen": "2k2r2/1pp5/1b3qpQ/3p4/PR6/4P3/5PPP/1R4K1 b - - 7 39",
+  "best": "f6f2",
+  "rating": 678,
+  "themes": [
+   "endgame",
+   "long",
+   "mateIn3",
+   "sacrifice",
+   "backRankMate"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "48Zkb",
+  "fen": "1rbr4/1p3p1k/p1n1pPp1/3pP2p/Pb1P1Q2/4B2P/2qN2P1/R4RK1 w - - 0 26",
+  "best": "f4h6",
+  "rating": 870,
+  "themes": [
+   "mateIn2",
+   "middlegame",
+   "short"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "yw7Ap",
+  "fen": "r3r2k/pp6/3pP1pp/2p5/3bBPQq/7P/PP4P1/R4K1R b - - 1 20",
+  "best": "h4f2",
+  "rating": 845,
+  "themes": [
+   "oneMove",
+   "mateIn1",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "snAH2",
+  "fen": "2kr3r/ppp2ppp/2nb1n2/4qb2/8/1NN1B3/PPPQBPPP/R4RK1 b - - 4 12",
+  "best": "e5h2",
+  "rating": 691,
+  "themes": [
+   "middlegame",
+   "oneMove",
+   "mateIn1",
+   "kingsideAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "9aeni",
+  "fen": "8/5pp1/pb4k1/8/5QB1/6P1/1q3PK1/8 w - - 2 45",
+  "best": "f4f5",
+  "rating": 934,
+  "themes": [
+   "short",
+   "endgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "SNoS5",
+  "fen": "4r1k1/pp3ppp/8/2pp3q/6n1/2P1PB2/PP3P2/R1Q1R1K1 b - - 0 23",
+  "best": "h5h2",
+  "rating": 982,
+  "themes": [
+   "mateIn2",
+   "middlegame",
+   "short",
+   "kingsideAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "MeQJc",
+  "fen": "r5k1/P4pp1/2N1p2p/R2p1q2/Q1b5/7P/5PPK/8 w - - 11 44",
+  "best": "c6e7",
+  "rating": 691,
+  "themes": [
+   "endgame",
+   "short",
+   "crushing",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "C8ccY",
+  "fen": "r4rk1/pp2pp2/nn4pQ/3q2Nb/N7/1P6/Pb3PP1/R3KB1R w KQ - 0 18",
+  "best": "h6h7",
+  "rating": 851,
+  "themes": [
+   "mateIn1",
+   "oneMove",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "t8P3a",
+  "fen": "5rk1/Qp3p1p/1pp3p1/3qnN2/8/1P1P2R1/1PP3PP/6K1 w - - 0 21",
+  "best": "f5e7",
+  "rating": 955,
+  "themes": [
+   "endgame",
+   "short",
+   "crushing",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "CSz2f",
+  "fen": "r1b1k1nr/pppp1p1p/8/8/2BQP3/5p1q/PPP4P/RNB3KR b kq - 0 14",
+  "best": "h3g2",
+  "rating": 975,
+  "themes": [
+   "oneMove",
+   "mateIn1",
+   "opening"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "tXFnQ",
+  "fen": "6k1/2p3pp/p1Np4/1p6/1P2P1r1/P2P3r/1KP2R2/8 w - - 0 35",
+  "best": "c6e7",
+  "rating": 841,
+  "themes": [
+   "short",
+   "backRankMate",
+   "endgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "H4fsg",
+  "fen": "4r1k1/3n1p1p/2p3p1/p1Pp4/3qN3/1R5P/PQ3PPB/6K1 b - - 0 28",
+  "best": "d4d1",
+  "rating": 774,
+  "themes": [
+   "middlegame",
+   "oneMove",
+   "mateIn1",
+   "backRankMate"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Kao7J",
+  "fen": "5k2/p4r1r/2qPQ3/1p2N3/1P2P3/5RP1/1P3P2/6K1 b - - 7 42",
+  "best": "c6c1",
+  "rating": 852,
+  "themes": [
+   "short",
+   "endgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "6klsh",
+  "fen": "1k3b2/1p1R2p1/p3Pp2/3B4/3KP2p/1P1R2rP/P1r5/8 b - - 0 36",
+  "best": "f8c5",
+  "rating": 999,
+  "themes": [
+   "endgame",
+   "morphysMate",
+   "oneMove",
+   "mateIn1"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "kP8lZ",
+  "fen": "6k1/7p/2r1p3/3pR3/1prP4/2PK4/1P5P/5R2 w - - 0 30",
+  "best": "e5g5",
+  "rating": 912,
+  "themes": [
+   "short",
+   "rookEndgame",
+   "endgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "1D25G",
+  "fen": "4r2k/p6p/2b3p1/q4pQN/3p4/1P2r3/P5PP/R4R1K w - - 10 32",
+  "best": "g5f6",
+  "rating": 974,
+  "themes": [
+   "mateIn2",
+   "middlegame",
+   "short",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "PaSOP",
+  "fen": "8/p7/1p1r3p/3Pk3/P2R1bPP/1P3P2/5K2/8 w - - 3 37",
+  "best": "d4e4",
+  "rating": 931,
+  "themes": [
+   "deflection",
+   "endgame",
+   "short",
+   "advantage"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "uD1TJ",
+  "fen": "r1b1kb1r/pp2nppp/2n1q3/2pN4/2B2B2/8/PPP1NPPP/R2QK2R w KQkq - 5 10",
+  "best": "d5c7",
+  "rating": 736,
+  "themes": [
+   "oneMove",
+   "opening",
+   "mateIn1",
+   "cornerMate"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "0dnzs",
+  "fen": "2k5/8/p6p/PpPr1N2/5KP1/2R5/2P5/7r w - - 4 47",
+  "best": "f5e7",
+  "rating": 665,
+  "themes": [
+   "endgame",
+   "short",
+   "crushing",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Zg3B7",
+  "fen": "2r5/pp2kpp1/1q2p2p/3Q4/3P2N1/2P2P2/P5P1/2KRR3 b - - 0 27",
+  "best": "c8c3",
+  "rating": 875,
+  "themes": [
+   "short",
+   "queensideAttack",
+   "endgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "4vqrY",
+  "fen": "8/R7/3n4/P3kp1P/K7/4rP2/8/8 w - - 0 39",
+  "best": "a7e7",
+  "rating": 763,
+  "themes": [
+   "short",
+   "crushing",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "HwfMd",
+  "fen": "r5k1/p4pp1/2pb1n1p/2ppq3/8/2NP1P2/PPP2P1P/R1B2QK1 b - - 0 18",
+  "best": "e5h2",
+  "rating": 718,
+  "themes": [
+   "middlegame",
+   "oneMove",
+   "mateIn1",
+   "kingsideAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "iZc0U",
+  "fen": "7k/1R6/4r1p1/pp1rb3/8/P6P/2P3P1/5R1K w - - 2 27",
+  "best": "f1f8",
+  "rating": 694,
+  "themes": [
+   "mateIn1",
+   "oneMove",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "6TyGf",
+  "fen": "7k/3q2pp/p2bp3/1p2P3/2n1Q3/5P1P/PP2N1P1/7K w - - 0 29",
+  "best": "e4a8",
+  "rating": 924,
+  "themes": [
+   "endgame",
+   "long",
+   "mateIn3",
+   "backRankMate"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "9lCoN",
+  "fen": "5rk1/p4p1p/1p3qpQ/8/8/2P1R2P/PP1r1PP1/4R1K1 b - - 8 27",
+  "best": "f6f2",
+  "rating": 856,
+  "themes": [
+   "short",
+   "endgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "BiXOV",
+  "fen": "r3r1k1/1pb2ppp/p1p5/2Ppq2B/1P1Nn3/P3P2P/1B3PP1/2RQ1RK1 b - - 0 18",
+  "best": "e5h2",
+  "rating": 685,
+  "themes": [
+   "oneMove",
+   "mateIn1",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "4UjV6",
+  "fen": "6k1/5p1p/p2p4/3b1r2/3Q4/5P1P/P4K2/8 w - - 1 38",
+  "best": "d4g4",
+  "rating": 936,
+  "themes": [
+   "endgame",
+   "short",
+   "crushing",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "67mnZ",
+  "fen": "2k1r1nr/6pp/q1nQ1p2/8/8/1bP1PNB1/5PPP/4K2R w K - 0 19",
+  "best": "d6c7",
+  "rating": 864,
+  "themes": [
+   "mateIn1",
+   "oneMove",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "eO1nl",
+  "fen": "r2qkb1r/1p1bnppp/p3p1n1/2p5/B1PpNP2/P2P4/1P1N2PP/R1BQ1RK1 w kq - 5 15",
+  "best": "e4d6",
+  "rating": 878,
+  "themes": [
+   "middlegame",
+   "oneMove",
+   "mateIn1",
+   "smotheredMate"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Z97fF",
+  "fen": "2rq1rk1/1p3p1p/p2P2pB/3n4/8/1p3N1P/P5P1/Q3R1K1 w - - 0 23",
+  "best": "a1g7",
+  "rating": 811,
+  "themes": [
+   "mateIn1",
+   "oneMove",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Eb7HE",
+  "fen": "8/R7/2r3k1/1p1N1pp1/1P2p3/3bP1P1/5KP1/8 w - - 3 44",
+  "best": "d5e7",
+  "rating": 845,
+  "themes": [
+   "endgame",
+   "short",
+   "crushing",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "uoiWj",
+  "fen": "1k4r1/bp6/p2r1p2/3ppK2/5pP1/2PP1B2/PP4P1/R6R b - - 3 32",
+  "best": "g8g5",
+  "rating": 721,
+  "themes": [
+   "endgame",
+   "epauletteMate",
+   "oneMove",
+   "mateIn1"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Z3xJ9",
+  "fen": "4k3/R4p2/2K2P1p/7P/8/3r4/8/8 w - - 1 41",
+  "best": "a7a8",
+  "rating": 1570,
+  "themes": [
+   "endgame",
+   "zugzwang",
+   "crushing",
+   "rookEndgame",
+   "long",
+   "defensiveMove"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "XslGA",
+  "fen": "5k2/p2Rr3/1p2Pp1p/2pK1Pp1/2P5/7P/PP6/8 b - - 8 36",
+  "best": "e7d7",
+  "rating": 1562,
+  "themes": [
+   "veryLong",
+   "endgame",
+   "crushing",
+   "rookEndgame",
+   "defensiveMove"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "whXWv",
+  "fen": "1k3r1r/p1pb2pp/Qp1p4/1B1Pp3/1P6/1Nn1B1P1/P2K2R1/8 b - - 1 21",
+  "best": "d7b5",
+  "rating": 1569,
+  "themes": [
+   "short",
+   "advantage",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "u2h0i",
+  "fen": "r3k2r/pp1nqpp1/2p1p1p1/6Nn/3P4/1QP4P/PP3PP1/R3R1K1 w kq - 3 18",
+  "best": "g5e6",
+  "rating": 1619,
+  "themes": [
+   "middlegame",
+   "long",
+   "advantage",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "F91yJ",
+  "fen": "5rk1/ppp2ppp/2n5/8/P1BP4/2q5/7N/4RQ1K w - - 2 23",
+  "best": "f1f7",
+  "rating": 1557,
+  "themes": [
+   "mateIn2",
+   "middlegame",
+   "short",
+   "sacrifice",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "zJV1K",
+  "fen": "r3kb1r/pp1qppp1/2n2n2/2ppNb1p/Q2P1B2/2P1P3/PP1N1PPP/R3KB1R b KQkq - 6 8",
+  "best": "c6e5",
+  "rating": 1577,
+  "themes": [
+   "opening",
+   "short",
+   "crushing"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "ls5nV",
+  "fen": "r2qk2r/ppp1bppp/8/4n3/2B3b1/2N2NP1/PPP3P1/R2QK2R w KQkq - 0 12",
+  "best": "d1d8",
+  "rating": 1594,
+  "themes": [
+   "short",
+   "advantage",
+   "intermezzo",
+   "opening"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "37y4X",
+  "fen": "5Qk1/2p3p1/6Bp/p1qPQ2P/P7/8/5rP1/5RK1 b - - 0 37",
+  "best": "f2f8",
+  "rating": 1602,
+  "themes": [
+   "endgame",
+   "discoveredCheck",
+   "advantage",
+   "long",
+   "discoveredAttack",
+   "defensiveMove"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "ksf1Y",
+  "fen": "5rk1/p2Q1ppp/bp1q1bn1/3pN3/1P1P1P2/P3B3/B5PP/2R3K1 b - - 4 22",
+  "best": "f6e5",
+  "rating": 1557,
+  "themes": [
+   "middlegame",
+   "crushing",
+   "short",
+   "master"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "AdafE",
+  "fen": "6k1/1P3pp1/p2Q3p/3P2q1/P4n2/1B3P2/6rP/3R2RK b - - 0 31",
+  "best": "g2h2",
+  "rating": 1604,
+  "themes": [
+   "mateIn2",
+   "middlegame",
+   "short",
+   "attraction",
+   "sacrifice"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "ngiXZ",
+  "fen": "8/5pk1/4p1b1/1p2P1b1/p7/P1P1p3/1P3PB1/2K4R b - - 1 47",
+  "best": "e3e2",
+  "rating": 1582,
+  "themes": [
+   "advancedPawn",
+   "short",
+   "discoveredAttack",
+   "endgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "3hoew",
+  "fen": "8/pR3pk1/3q2pp/3np3/8/1QN3P1/P2r1P1P/6K1 w - - 4 33",
+  "best": "c3e4",
+  "rating": 1601,
+  "themes": [
+   "fork",
+   "crushing",
+   "short",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "eFfLD",
+  "fen": "r3k2r/p4ppp/b1p1pn2/8/1B6/N3PPPq/P2Q3P/R3K2R w KQkq - 1 16",
+  "best": "d2d6",
+  "rating": 1560,
+  "themes": [
+   "crushing",
+   "short",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "0N6lL",
+  "fen": "r4rk1/2q2ppp/p4n2/1p4Q1/4b3/3B1R2/PPP1N1PP/5R1K w - - 0 30",
+  "best": "f3f6",
+  "rating": 1597,
+  "themes": [
+   "middlegame",
+   "short",
+   "crushing",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "KgykX",
+  "fen": "r2qr1k1/2p2p1p/p2p1bp1/1p1P1P2/6P1/3QB2P/PPP5/2KR3R b - - 0 17",
+  "best": "e8e3",
+  "rating": 1563,
+  "themes": [
+   "middlegame",
+   "advantage",
+   "long",
+   "sacrifice",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Ffbyy",
+  "fen": "Q7/p1P3bk/1p3rp1/1P2p1B1/2PnP3/5pp1/P6P/R4RK1 b - - 0 28",
+  "best": "d4e2",
+  "rating": 1571,
+  "themes": [
+   "mateIn2",
+   "advancedPawn",
+   "middlegame",
+   "short",
+   "kingsideAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "MFpVu",
+  "fen": "5k1r/1p1q4/5nQ1/1Pp4p/3b3P/R3pP2/4N1P1/4K2R b K - 2 26",
+  "best": "d4c3",
+  "rating": 1574,
+  "themes": [
+   "exposedKing",
+   "clearance",
+   "middlegame",
+   "long",
+   "mateIn3",
+   "sacrifice"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "d9qxv",
+  "fen": "3q2k1/p4pp1/2B1p2p/4P3/5n2/1P5P/PQ3PP1/6K1 b - - 0 29",
+  "best": "d8d1",
+  "rating": 1844,
+  "themes": [
+   "endgame",
+   "crushing",
+   "quietMove",
+   "long"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "joJLk",
+  "fen": "5r2/1pk3pp/p2pp3/P1nqp1N1/8/4P2P/3Q2PK/2R5 w - - 2 28",
+  "best": "d2d5",
+  "rating": 1870,
+  "themes": [
+   "endgame",
+   "advantage",
+   "pin",
+   "long"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "UszkF",
+  "fen": "6k1/R6p/p3P3/8/1p6/r6P/5K2/8 w - - 0 36",
+  "best": "a7a8",
+  "rating": 1830,
+  "themes": [
+   "endgame",
+   "advancedPawn",
+   "short",
+   "crushing",
+   "rookEndgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "DtFXA",
+  "fen": "6k1/1R6/4Kp2/5Pp1/5r2/8/8/8 w - - 2 57",
+  "best": "e6f6",
+  "rating": 1872,
+  "themes": [
+   "long",
+   "rookEndgame",
+   "crushing",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "87NVH",
+  "fen": "r1b2rk1/pp3ppp/2n4n/q2Q4/6PP/bPN1PN2/1BP1BP2/2KR3R b - - 0 16",
+  "best": "a5c3",
+  "rating": 1875,
+  "themes": [
+   "middlegame",
+   "advantage",
+   "fork",
+   "long",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "9hMcE",
+  "fen": "6B1/1p6/2p5/p7/2P5/5KR1/r2k2P1/8 b - - 1 41",
+  "best": "a2a3",
+  "rating": 1873,
+  "themes": [
+   "exposedKing",
+   "endgame",
+   "crushing",
+   "long",
+   "defensiveMove"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "trRDV",
+  "fen": "r3r1k1/1p3ppp/p1n2n2/2q5/2bp4/P2P2P1/1B2QPBP/RN3RK1 w - - 0 17",
+  "best": "e2c2",
+  "rating": 1864,
+  "themes": [
+   "advantage",
+   "short",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "OHTib",
+  "fen": "6k1/1R3p1p/4p1p1/2rpPP2/8/2q4P/3Q2PK/8 w - - 0 39",
+  "best": "b7b8",
+  "rating": 1861,
+  "themes": [
+   "endgame",
+   "master",
+   "short",
+   "crushing",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "cJORT",
+  "fen": "4Q3/6pk/5p1p/3P1K2/1P2P3/7P/6q1/8 b - - 1 48",
+  "best": "g2h3",
+  "rating": 1879,
+  "themes": [
+   "short",
+   "endgame",
+   "queenEndgame",
+   "mateIn2"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "tYspQ",
+  "fen": "rn3qk1/1b1n2pR/4p1P1/p2pP3/2pP1Q2/1p4N1/P1r2P2/R4K2 w - - 4 26",
+  "best": "h7h8",
+  "rating": 1849,
+  "themes": [
+   "middlegame",
+   "attraction",
+   "long",
+   "mateIn3",
+   "sacrifice",
+   "kingsideAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "m2O5B",
+  "fen": "6k1/pp4pp/2p5/8/8/P1R2NP1/rr5P/3K1R2 b - - 9 32",
+  "best": "b2b1",
+  "rating": 1846,
+  "themes": [
+   "exposedKing",
+   "veryLong",
+   "endgame",
+   "crushing",
+   "skewer",
+   "attraction"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "U3ZZD",
+  "fen": "5rk1/1p2q1p1/p2pb2p/2p2B2/8/5Q1P/PPP2KP1/4R2R b - - 3 19",
+  "best": "f8f5",
+  "rating": 1848,
+  "themes": [
+   "veryLong",
+   "middlegame",
+   "advantage",
+   "sacrifice",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "1Eu70",
+  "fen": "4rrk1/ppp2pp1/1q5p/8/2P1P1RQ/8/P5P1/5R1K w - - 2 31",
+  "best": "f1f6",
+  "rating": 1853,
+  "themes": [
+   "endgame",
+   "advantage",
+   "short",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "10u8W",
+  "fen": "8/p2k4/Pp1pr2P/1P1PbK2/6P1/8/8/8 w - - 0 52",
+  "best": "d5e6",
+  "rating": 1830,
+  "themes": [
+   "endgame",
+   "crushing",
+   "quietMove",
+   "long"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "NglEx",
+  "fen": "6rk/pQ2b1rp/7p/3pP3/3N1p2/3B3q/5P1P/R3NR1K b - - 0 23",
+  "best": "h3f1",
+  "rating": 1854,
+  "themes": [
+   "mateIn2",
+   "short",
+   "sacrifice",
+   "kingsideAttack",
+   "master",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Nih0Y",
+  "fen": "1k1r4/p5pp/1p6/4R3/3P1q2/2P1n2B/PP3QPP/6K1 b - - 6 26",
+  "best": "f4e5",
+  "rating": 1875,
+  "themes": [
+   "sacrifice",
+   "advantage",
+   "long",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "iyjcU",
+  "fen": "r2r2k1/pp2bppp/1q2pn2/2p5/3PN3/2P2P2/PP1Q1P1P/1K1R1BR1 w - - 0 16",
+  "best": "d2g5",
+  "rating": 2135,
+  "themes": [
+   "crushing",
+   "kingsideAttack",
+   "long",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "ivA1V",
+  "fen": "3rR2k/p2r3p/1pQp1q2/6p1/2P2p2/2PR1P1P/P5P1/5K2 b - - 1 30",
+  "best": "d8e8",
+  "rating": 2085,
+  "themes": [
+   "long",
+   "crushing",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Ikkh1",
+  "fen": "2r1r3/p4pkp/1p1q2p1/3n4/3P2b1/P5P1/1P1QNPBP/2R1R1K1 b - - 5 20",
+  "best": "e8e2",
+  "rating": 2189,
+  "themes": [
+   "deflection",
+   "middlegame",
+   "advantage",
+   "long",
+   "kingsideAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "kuZIW",
+  "fen": "r3r1k1/pp3p2/6pR/3q4/6Q1/8/PPP2K2/7R w - - 0 24",
+  "best": "h6g6",
+  "rating": 2108,
+  "themes": [
+   "veryLong",
+   "endgame",
+   "sacrifice",
+   "killBoxMate",
+   "mateIn4",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "VAaq6",
+  "fen": "5rk1/1p3p1p/2p3p1/8/1N1QR2P/p7/1qP2PP1/6K1 b - - 3 28",
+  "best": "b2d4",
+  "rating": 2120,
+  "themes": [
+   "endgame",
+   "crushing",
+   "long",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "ceEGQ",
+  "fen": "r4r1k/p1p1Nppp/1p1pb3/q7/4P3/3Pn1P1/2P5/1RKQ3R w - - 4 24",
+  "best": "h1h7",
+  "rating": 2103,
+  "themes": [
+   "veryLong",
+   "middlegame",
+   "attraction",
+   "sacrifice",
+   "kingsideAttack",
+   "mateIn4",
+   "anastasiaMate"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "lmMzX",
+  "fen": "6R1/2p3P1/2k2K2/8/3P4/p7/8/6r1 b - - 1 40",
+  "best": "c6b7",
+  "rating": 2115,
+  "themes": [
+   "endgame",
+   "advancedPawn",
+   "master",
+   "advantage",
+   "rookEndgame",
+   "long"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Np0gG",
+  "fen": "8/pR4pk/5pN1/2p2Pb1/2P3Pp/8/P4RKP/2r1r3 w - - 9 35",
+  "best": "b7b8",
+  "rating": 2130,
+  "themes": [
+   "quietMove",
+   "crushing",
+   "long",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "PQsrn",
+  "fen": "3r4/pbpk2b1/1pn2qpp/8/3pR3/P2Q1NP1/1PP3PP/4R1K1 w - - 4 22",
+  "best": "e4f4",
+  "rating": 2143,
+  "themes": [
+   "fork",
+   "long",
+   "advantage",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "DVqVh",
+  "fen": "rR4r1/p2k1p2/4p3/3p1n2/6q1/4B1Q1/P4PPP/5RK1 w - - 7 23",
+  "best": "g3g4",
+  "rating": 2176,
+  "themes": [
+   "middlegame",
+   "short",
+   "crushing",
+   "master"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "AYSCr",
+  "fen": "8/8/8/5P1p/pk2K2P/6P1/8/8 b - - 0 44",
+  "best": "b4c5",
+  "rating": 2147,
+  "themes": [
+   "endgame",
+   "veryLong",
+   "crushing",
+   "pawnEndgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "pDbRZ",
+  "fen": "r3kr2/1R2np2/p3b1p1/q2p4/5Q1P/2PBP3/P1PK4/7R w q - 0 23",
+  "best": "f4d6",
+  "rating": 2115,
+  "themes": [
+   "veryLong",
+   "crushing",
+   "fork",
+   "sacrifice",
+   "master",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "DhwxX",
+  "fen": "r6k/pp6/2pp2p1/7p/3PP1nq/P1N1b2P/1PP1Q1P1/R4R1K b - - 0 25",
+  "best": "h4g3",
+  "rating": 2155,
+  "themes": [
+   "middlegame",
+   "long",
+   "crushing"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "6gIV4",
+  "fen": "8/8/8/3nk3/N1p3P1/P2p1P2/3K4/8 b - - 0 59",
+  "best": "e5d4",
+  "rating": 2176,
+  "themes": [
+   "exposedKing",
+   "veryLong",
+   "endgame",
+   "crushing",
+   "knightEndgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "o1UTf",
+  "fen": "5Bk1/7p/2p5/2Pp4/3Q1P2/5qnb/1R5P/4R1K1 b - - 0 39",
+  "best": "f3h1",
+  "rating": 2153,
+  "themes": [
+   "veryLong",
+   "crushing",
+   "fork",
+   "master",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "iFUPu",
+  "fen": "N4bnr/pp1kpppp/3p4/8/3qP3/8/P2QBP1P/R2K3R b - - 0 16",
+  "best": "d4a1",
+  "rating": 2125,
+  "themes": [
+   "middlegame",
+   "short",
+   "advantage",
+   "hangingPiece",
+   "interference"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "fGUsE",
+  "fen": "r4rk1/6pp/2N1p3/pPPp1p2/P3nP1q/3QP3/6PP/1RR3K1 b - - 0 23",
+  "best": "h4f2",
+  "rating": 2159,
+  "themes": [
+   "veryLong",
+   "middlegame",
+   "crushing",
+   "quietMove",
+   "sacrifice"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "aX4BC",
+  "fen": "8/1pr5/pR6/k2p4/4q1P1/5B1P/PQ4K1/8 b - - 12 44",
+  "best": "c7c2",
+  "rating": 2101,
+  "themes": [
+   "endgame",
+   "short",
+   "crushing",
+   "fork"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "wFHr1",
+  "fen": "5k2/1p4p1/p2N4/2pPn3/3qPK2/P5Qp/6bP/1B6 w - - 2 33",
+  "best": "d6f5",
+  "rating": 2135,
+  "themes": [
+   "short",
+   "advantage",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Zyvq8",
+  "fen": "r2q3r/2p2k2/p2b1p1p/1p1NpQ2/4PnPP/8/PPP2P2/2KR3R w - - 0 20",
+  "best": "d5f4",
+  "rating": 2149,
+  "themes": [
+   "middlegame",
+   "advantage",
+   "short"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "H1OtI",
+  "fen": "6k1/p4p2/2n2Pp1/1r2PnP1/6K1/5B2/Pp6/1R5R b - - 2 34",
+  "best": "c6e5",
+  "rating": 2137,
+  "themes": [
+   "endgame",
+   "master",
+   "short",
+   "advantage"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "yLCiJ",
+  "fen": "6k1/5p2/1b3Pp1/3pP1P1/R2P2P1/2r5/4K3/8 w - - 2 52",
+  "best": "a4a8",
+  "rating": 2189,
+  "themes": [
+   "endgame",
+   "advancedPawn",
+   "crushing",
+   "long"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "cOCZI",
+  "fen": "4k1nr/pp1b1ppp/4p3/3pP3/1Q1P4/Bq3N2/4KPPP/RNr2B1R b k - 2 15",
+  "best": "d7b5",
+  "rating": 2138,
+  "themes": [
+   "middlegame",
+   "crushing",
+   "xRayAttack",
+   "long"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "FuByY",
+  "fen": "8/p5pk/5p1p/1P3P2/P3Q3/3R2KP/1q1r2P1/8 b - - 12 47",
+  "best": "b2e5",
+  "rating": 2178,
+  "themes": [
+   "deflection",
+   "endgame",
+   "crushing",
+   "long"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "jHKLE",
+  "fen": "3n2k1/pp4pp/5r2/qN3p2/2P3n1/1PbQP3/P3KPPP/3R3R b - - 1 23",
+  "best": "a5a2",
+  "rating": 2135,
+  "themes": [
+   "middlegame",
+   "long",
+   "advantage"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "r4Dvz",
+  "fen": "2rq3r/pp1nb3/4pnkB/2p4p/2PP2p1/8/PP1Q1PPP/R4RK1 w - - 0 18",
+  "best": "d2g5",
+  "rating": 2188,
+  "themes": [
+   "middlegame",
+   "long",
+   "mateIn3"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "k7q2O",
+  "fen": "6k1/p4rpp/1p2p3/3pPpR1/q2P3P/P1Q1P3/1P4P1/5bK1 w - - 0 33",
+  "best": "c3c8",
+  "rating": 2204,
+  "themes": [
+   "endgame",
+   "advantage",
+   "long",
+   "kingsideAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "elvnX",
+  "fen": "r4rk1/1Q2Rp2/p3b2p/2ppBq2/4n1p1/2P2N1P/P4PP1/1R4K1 w - - 0 27",
+  "best": "e7e6",
+  "rating": 2101,
+  "themes": [
+   "sacrifice",
+   "crushing",
+   "long",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "Q8jV1",
+  "fen": "3r3k/p5p1/3N2qp/1PPQ1r2/P4p2/4p3/6PP/4R2K w - - 1 28",
+  "best": "d5f5",
+  "rating": 2204,
+  "themes": [
+   "advantage",
+   "short",
+   "endgame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "WxgMg",
+  "fen": "3rk3/pQ3pp1/5qr1/2bNp2p/2Bn4/3PB2P/PPP2P1P/R2K3R b - - 0 16",
+  "best": "f6f3",
+  "rating": 2129,
+  "themes": [
+   "veryLong",
+   "middlegame",
+   "advantage",
+   "skewer",
+   "fork",
+   "defensiveMove"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "tFeYG",
+  "fen": "8/p1p2k2/1p3P2/3p2B1/3Pr2P/2P1PK2/PP2B1R1/7q b - - 0 36",
+  "best": "e4g4",
+  "rating": 2199,
+  "themes": [
+   "deflection",
+   "endgame",
+   "crushing",
+   "attraction",
+   "fork",
+   "long",
+   "pin"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "8hdHF",
+  "fen": "r5r1/pbkp3p/1p3p2/nP2q3/2PR2Q1/P7/6PP/5R1K w - - 1 27",
+  "best": "d4d7",
+  "rating": 2119,
+  "themes": [
+   "middlegame",
+   "discoveredCheck",
+   "advantage",
+   "long",
+   "discoveredAttack"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ },
+ {
+  "id": "sagoR",
+  "fen": "4r1k1/p4Rpp/1qp5/8/7Q/2KBn3/P7/5R2 b - - 5 31",
+  "best": "b6a5",
+  "rating": 2135,
+  "themes": [
+   "short",
+   "crushing",
+   "middlegame"
+  ],
+  "source": "lichess-puzzle",
+  "license": "CC0"
+ }
+]

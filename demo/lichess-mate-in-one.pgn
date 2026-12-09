@@ -1,0 +1,27 @@
+[Event "Lichess 00QY3 (1048)"]
+[Site "https://lichess.org/training/00QY3"]
+[Date "????.??.??"]
+[Round "-"]
+[White "?"]
+[Black "?"]
+[Result "0-1"]
+[SetUp "1"]
+[FEN "2k3r1/pp5p/4p3/2p2p2/2P5/P4P1q/1PQ1R2R/7K b - - 0 32"]
+[Theme "mate"]
+[PuzzleRating "1048"]
+
+32... Qf1# 0-1
+
+[Event "Lichess 00Qpu (1292)"]
+[Site "https://lichess.org/training/00Qpu"]
+[Date "????.??.??"]
+[Round "-"]
+[White "?"]
+[Black "?"]
+[Result "1-0"]
+[SetUp "1"]
+[FEN "3r1b1r/2pn4/1p1p3p/2kP2qn/Q3P3/4pp2/1P4PP/4R1K1 w - - 0 27"]
+[Theme "mate"]
+[PuzzleRating "1292"]
+
+27. Rc1# 1-0
