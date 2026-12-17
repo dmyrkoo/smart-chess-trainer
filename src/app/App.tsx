@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   CircleHelp,
+  GitBranch,
+  Repeat,
   History,
   Palette,
   Search,
@@ -10,12 +12,14 @@ import {
   Trophy,
   Upload,
 } from 'lucide-react'
-import { isLocalDemoHost } from '../shared/demo-host'
+import { isDemoHost } from '../shared/demo-host'
 import { safeJson } from './lib/safe-json'
 import { ImportPanel } from './components/ImportPanel'
 import { GamesListPanel } from './components/GamesListPanel'
 import { GameReviewPanel } from './components/GameReviewPanel'
 import { FenAnalyzePanel } from './components/FenAnalyzePanel'
+import { OpeningTreePanel } from './components/OpeningTreePanel'
+import { RepertoirePanel } from './components/RepertoirePanel'
 import { PuzzlesPanel } from './components/PuzzlesPanel'
 import { TrainerPanel } from './components/TrainerPanel'
 import { AdminAuditPanel } from './components/AdminAuditPanel'
@@ -35,33 +39,78 @@ async function api<T>(path: string, data?: unknown): Promise<T> {
         body: JSON.stringify(data),
       },
   )
-  const body = await safeJson<T>(response, "Помилка зв'язку. Спробуйте ще раз.")
+  const body = await safeJson<T>(response, "Помилка зв’язку. Спробуйте ще раз.")
   if (!response.ok)
-    throw new Error(body.error || "Помилка зв'язку. Спробуйте ще раз.")
+    throw new Error(body.error || "Помилка зв’язку. Спробуйте ще раз.")
   return body as T
 }
 
 // ── Navigation model ─────────────────────────────────────────────
 
-type Panel = 'import' | 'games' | 'analyze' | 'puzzles' | 'trainer' | 'audit'
+type Panel = 'import' | 'games' | 'openings' | 'repertoire' | 'analyze' | 'puzzles' | 'trainer' | 'audit'
 
-const PANEL_META: Record<Panel, { title: string; subtitle: string }> = {
-  import: { title: 'Імпорт партії', subtitle: 'UC-01 · PGN / FEN / Multi-PGN' },
-  games: { title: 'Мої партії', subtitle: 'UC-03 · Аналіз та перегляд' },
-  analyze: { title: 'Аналіз позиції', subtitle: 'UC-02 · Lichess Cloud + Minimax' },
-  puzzles: { title: 'Вправи', subtitle: 'UC-04/05 · Тактичний тренажер' },
-  trainer: { title: 'Прогрес учнів', subtitle: 'UC-07 · Кабінет тренера' },
-  audit: { title: 'Аудит безпеки', subtitle: 'UC-08 · Журнал відмов доступу' },
+const PANEL_META: Record<Panel, { title: string }> = {
+  import: { title: 'Імпорт партії' },
+  games: { title: 'Мої партії' },
+  openings: { title: 'Дерево дебютів' },
+  repertoire: { title: 'Репертуар' },
+  analyze: { title: 'Аналіз позиції' },
+  puzzles: { title: 'Вправи' },
+  trainer: { title: 'Прогрес учнів' },
+  audit: { title: 'Аудит безпеки' },
 }
 
 const NAV_ITEMS: { panel: Panel; label: string; icon: typeof Upload }[] = [
   { panel: 'import', label: 'Імпорт', icon: Upload },
   { panel: 'games', label: 'Мої партії', icon: History },
+  { panel: 'openings', label: 'Дебюти', icon: GitBranch },
+  { panel: 'repertoire', label: 'Репертуар', icon: Repeat },
   { panel: 'analyze', label: 'Аналіз FEN', icon: Search },
   { panel: 'puzzles', label: 'Вправи', icon: Swords },
 ]
 
 // ── App ──────────────────────────────────────────────────────────
+
+type PuzzleTarget = 'request' | 'assignment' | 'board'
+
+function TrainerNotices({ open }: { open: (target: PuzzleTarget) => void }) {
+  const [request, setRequest] = useState(false)
+  const [assignment, setAssignment] = useState(false)
+
+  useEffect(() => {
+    let version = 0
+    const refresh = () => {
+      if (document.hidden) return
+      const id = ++version
+      api<{ items: { status: string }[] }>('/student/trainers')
+        .then(({ items }) => {
+          if (id === version) setRequest(items.some((link) => link.status === 'pending'))
+        })
+        .catch(() => { /* Keep the last known state while offline. */ })
+      api<{ items: { status: string }[] }>('/assignments')
+        .then(({ items }) => {
+          if (id === version) setAssignment(items.some((task) => task.status === 'active'))
+        })
+        .catch(() => { /* Keep the last known state while offline. */ })
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, 30000)
+    return () => {
+      version++
+      window.removeEventListener('focus', refresh)
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  if (!request && !assignment) return null
+  return (
+    <nav aria-label="Сповіщення тренера" className="trainer-notices">
+      {request && <button className="btn btn-primary btn-sm" onClick={() => open('request')}>Запит від тренера</button>}
+      {assignment && <button className="btn btn-secondary btn-sm" onClick={() => open('assignment')}>Завдання від тренера</button>}
+    </nav>
+  )
+}
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -73,8 +122,12 @@ export function App() {
   const [gamesTotal, setGamesTotal] = useState(0)
   const [gamesOffset, setGamesOffset] = useState(0)
   const GAMES_LIMIT = 50
+  const [beforeHalfMove, setBeforeHalfMove] = useState<number>()
   const [selectedGame, setSelectedGame] = useState<GameSummary | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [analyzeFen, setAnalyzeFen] = useState<string | undefined>(undefined)
+  const [puzzleTheme, setPuzzleTheme] = useState<string | undefined>(undefined)
+  const [puzzleForYou, setPuzzleForYou] = useState(false)
 
   // ── Init session ───────────────────────────────────────────────
   useEffect(() => {
@@ -106,7 +159,7 @@ export function App() {
   }, [ready, gamesOffset])
 
   useEffect(() => {
-    if (panel === 'games') loadGames()
+    if (panel === 'games' || panel === 'puzzles') loadGames()
   }, [panel, loadGames])
 
   // QR-01: poll while any game is still being analyzed, then stop.
@@ -121,9 +174,32 @@ export function App() {
   }, [ready, hasPendingAnalysis, loadGames])
 
   // ── Navigation ─────────────────────────────────────────────────
-  const navigate = (next: Panel) => {
+  const [puzzleTarget, setPuzzleTarget] = useState<PuzzleTarget>()
+  const reviewRequest = useRef(0)
+  const navigate = (next: Panel, target?: PuzzleTarget) => {
+    reviewRequest.current++
+    setBeforeHalfMove(undefined)
+    setPuzzleTarget(target)
     setSelectedGame(null)
+    setAnalyzeFen(undefined)
+    setPuzzleTheme(undefined)
+    setPuzzleForYou(false)
     setPanel(next)
+  }
+
+  const openReview = async (gameId: string, halfMove?: number) => {
+    const request = ++reviewRequest.current
+    try {
+      const game = await api<GameSummary>(`/games/${encodeURIComponent(gameId)}`)
+      if (request !== reviewRequest.current) return
+      setError('')
+      setBeforeHalfMove(halfMove)
+      setSelectedGame(game)
+      setPanel('games')
+    } catch {
+      if (request !== reviewRequest.current) return
+      setError('Не вдалося відкрити партію. Перевірте з’єднання та спробуйте ще раз.')
+    }
   }
 
   const role: UserRole = session?.role ?? 'player'
@@ -170,7 +246,6 @@ export function App() {
             >
               <Icon size={19} />
               {label}
-              {p === 'import' && <ArrowRight className="nav-arrow" size={16} />}
             </button>
           ))}
           {(role === 'trainer' || role === 'admin') && (
@@ -225,13 +300,9 @@ export function App() {
       <main>
         <header className="page-header">
           <div>
-            <span className="eyebrow">{meta.subtitle}</span>
             <h1>{meta.title}</h1>
           </div>
           <div className="header-actions">
-            <span className="quiet-badge">
-              <i /> Smart Chess Trainer
-            </span>
             <button
               className="icon-button"
               aria-label="Змінити кольори дошки"
@@ -242,6 +313,10 @@ export function App() {
             </button>
           </div>
         </header>
+
+        {ready && role === 'player' && panel !== 'puzzles' && (
+          <TrainerNotices open={(target) => navigate('puzzles', target)} />
+        )}
 
         {error && (
           <div className="error-banner" role="alert">
@@ -256,19 +331,20 @@ export function App() {
           </div>
         )}
 
-        {session?.authEnabled === false && isLocalDemoHost(location.hostname) && (
+        {session?.authEnabled === false && isDemoHost(location.hostname) && (
           <label className="demo-role">Демо-роль{' '}
             <select value={role} disabled={switchingRole}
               onChange={(event) => void switchDemoRole(event.target.value as UserRole)}>
               <option value="player">Учень</option>
               <option value="trainer">Тренер</option>
-              <option value="admin">Адмін</option>
+              <option value="admin">Адміністратор</option>
             </select>
           </label>
         )}
         <div className="panel-host">
           {panel === 'import' && (
             <ImportPanel
+              onOpenGame={openReview}
               onImportSuccess={(game) => {
                 loadGames()
                 setSelectedGame(game)
@@ -278,9 +354,7 @@ export function App() {
                 loadGames()
                 setPanel('games')
               }}
-              onBookImported={() => {
-                setPanel('puzzles')
-              }}
+              onBookImported={() => navigate('puzzles', 'board')}
             />
           )}
 
@@ -292,6 +366,12 @@ export function App() {
               offset={gamesOffset}
               onPageChange={setGamesOffset}
               onSelectGame={(g) => setSelectedGame(g)}
+              onTrain={(t) => {
+                setAnalyzeFen(t.panel === 'analyze' ? t.fen : undefined)
+                setPuzzleTheme(t.panel === 'puzzles' ? t.theme : undefined)
+                setPuzzleForYou(t.panel === 'puzzles' && !!t.forYou)
+                setPanel(t.panel)
+              }}
               onDeleteGame={(id) => {
                 fetch(`/api/games/${id}`, { method: 'DELETE' })
                   .then((r) => {
@@ -306,16 +386,31 @@ export function App() {
           {panel === 'games' && selectedGame && (
             <GameReviewPanel
               game={selectedGame}
+              beforeHalfMove={beforeHalfMove}
               onBack={() => {
                 setSelectedGame(null)
+                setBeforeHalfMove(undefined)
                 loadGames()
               }}
-              onSolvePuzzles={() => navigate('puzzles')}
+              onSolvePuzzles={() => navigate('puzzles', 'board')}
             />
           )}
 
-          {panel === 'analyze' && <FenAnalyzePanel />}
-          {panel === 'puzzles' && <PuzzlesPanel />}
+          {panel === 'openings' && <OpeningTreePanel />}
+          {panel === 'repertoire' && <RepertoirePanel />}
+          {panel === 'analyze' && <FenAnalyzePanel initialFen={analyzeFen} />}
+          {panel === 'puzzles' && (
+            <PuzzlesPanel
+              target={puzzleTarget}
+              initialTheme={puzzleTheme}
+              initialForYou={puzzleForYou}
+              onOpenGame={openReview}
+              gameNumber={(id) => {
+                const index = games.findIndex((game) => game.id === id)
+                return index < 0 ? null : gamesTotal - gamesOffset - index
+              }}
+            />
+          )}
           {panel === 'trainer' && <TrainerPanel userRole={role} />}
           {panel === 'audit' && role === 'admin' && <AdminAuditPanel />}
         </div>

@@ -125,13 +125,33 @@ export interface EvalResult {
   score_cp: number
   best_move: string | null
   depth: number
-  source?: 'lichess' | 'stockfish' | 'minimax'
+  source?: 'tablebase' | 'lichess' | 'chessdb' | 'stockfish' | 'minimax'
+  /** Exact endgame result when the position is in the Syzygy tables. */
+  tablebase?: TablebaseInfo
+}
+
+export type TablebaseCategory = 'win' | 'draw' | 'loss'
+
+export interface TablebaseInfo {
+  /** Result for the side to move (cursed wins / blessed losses are 50-move draws). */
+  category: TablebaseCategory
+  /** Distance to zeroing (plies), as reported by Syzygy. */
+  dtz: number | null
+  /** Distance to mate (plies), when known (up to 5–6 pieces). */
+  dtm: number | null
 }
 
 // ── Quiescence Search & Alpha-Beta Minimax ────────────────────────
 
-function quiescence(chess: Chess, alpha: number, beta: number, maxDepth = 4): number {
+// Reserve ±10000 for a finished game. Report forced mates in moves from the root.
+function mateScore(chess: Chess, ply: number): number {
+  const value = 10000 - Math.ceil(ply / 2) * 100
+  return chess.turn() === 'w' ? -value : value
+}
+
+function quiescence(chess: Chess, alpha: number, beta: number, ply: number, maxDepth = 4): number {
   const standPat = evaluatePositionStatic(chess)
+  if (Math.abs(standPat) === 10000 && chess.isCheckmate()) return mateScore(chess, ply)
   const isWhite = chess.turn() === 'w'
 
   if (isWhite) {
@@ -157,7 +177,7 @@ function quiescence(chess: Chess, alpha: number, beta: number, maxDepth = 4): nu
 
   for (const m of captureMoves) {
     chess.move({ from: m.from, to: m.to, promotion: m.promotion })
-    const score = quiescence(chess, alpha, beta, maxDepth - 1)
+    const score = quiescence(chess, alpha, beta, ply + 1, maxDepth - 1)
     chess.undo()
 
     if (isWhite) {
@@ -177,10 +197,11 @@ function minimaxAlphaBeta(
   depth: number,
   alpha: number,
   beta: number,
+  ply = 0,
 ): { score: number; bestMoveUci: string | null } {
   if (chess.isCheckmate()) {
     return {
-      score: chess.turn() === 'w' ? -10000 - depth * 10 : 10000 + depth * 10,
+      score: mateScore(chess, ply),
       bestMoveUci: null,
     }
   }
@@ -188,7 +209,7 @@ function minimaxAlphaBeta(
     return { score: 0, bestMoveUci: null }
   }
   if (depth === 0) {
-    return { score: quiescence(chess, alpha, beta), bestMoveUci: null }
+    return { score: quiescence(chess, alpha, beta, ply), bestMoveUci: null }
   }
 
   const moves = chess.moves({ verbose: true })
@@ -213,7 +234,7 @@ function minimaxAlphaBeta(
 
   for (const m of moves) {
     chess.move({ from: m.from, to: m.to, promotion: m.promotion })
-    const { score } = minimaxAlphaBeta(chess, depth - 1, alpha, beta)
+    const { score } = minimaxAlphaBeta(chess, depth - 1, alpha, beta, ply + 1)
     chess.undo()
 
     const uci = `${m.from}${m.to}${m.promotion || ''}`
@@ -270,6 +291,24 @@ export function evaluatePosition(fen: string, depth = 1): EvalResult {
   }
 }
 
+/**
+ * Null-window test: does the side to move in `fen` keep White's score on the
+ * given side of `threshold`? Much cheaper than a full search because alpha-beta
+ * cuts off as soon as the answer is known. `atLeast` asks "score >= threshold".
+ */
+export function scoreBeyond(fen: string, depth: number, threshold: number, atLeast: boolean): boolean {
+  const chess = new Chess(fen)
+  if (chess.isCheckmate()) {
+    const score = chess.turn() === 'w' ? -10000 : 10000
+    return atLeast ? score >= threshold : score <= threshold
+  }
+  if (chess.isDraw()) return atLeast ? 0 >= threshold : 0 <= threshold
+  const { score } = atLeast
+    ? minimaxAlphaBeta(chess, depth, threshold - 1, threshold)
+    : minimaxAlphaBeta(chess, depth, threshold, threshold + 1)
+  return atLeast ? score >= threshold : score <= threshold
+}
+
 export function evaluatePositionDeep(fen: string, depth = 3): EvalResult {
   return evaluatePosition(fen, depth)
 }
@@ -292,20 +331,26 @@ export async function fetchLichessCloudEval(
     for (let attempt = 0; attempt <= retries; attempt++) {
       const controller = new AbortController()
       const timer = setTimeout(() => controller.abort(), timeoutMs)
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        res = await fetch(
+          `https://lichess.org/api/cloud-eval?fen=${encodeURIComponent(fen)}&multiPv=1`,
+          {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          },
+        )
+      } catch {
+        // Dropped connection or timeout: retry while attempts remain.
+        res = null
+      } finally {
+        clearTimeout(timer)
+      }
 
-      // eslint-disable-next-line no-await-in-loop
-      res = await fetch(
-        `https://lichess.org/api/cloud-eval?fen=${encodeURIComponent(fen)}&multiPv=1`,
-        {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        },
-      )
-      clearTimeout(timer)
-
-      if (res.ok) break
-      // Retry only transient failures; a 404 means "not in cloud cache".
-      if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+      if (res?.ok) break
+      // A 404 means "not in cloud cache" — retrying cannot help.
+      if (res && res.status !== 429 && res.status < 500) return null
+      if (attempt < retries) {
         // eslint-disable-next-line no-await-in-loop
         await sleep(150 * (attempt + 1))
         continue
@@ -345,6 +390,211 @@ export async function fetchLichessCloudEval(
   } catch {
     return null
   }
+}
+
+// ── Syzygy endgame tablebases (tablebase.lichess.org) ─────────────
+
+export const TABLEBASE_URL = 'https://tablebase.lichess.org/standard'
+export const TABLEBASE_MAX_PIECES = 7
+
+/** Syzygy covers up to 7 pieces (kings included) and positions without castling rights. */
+export function isTablebasePosition(fen: string): boolean {
+  const [board = '', , castling = '-'] = fen.trim().split(/\s+/)
+  const pieces = (board.match(/[pnbrqkPNBRQK]/g) || []).length
+  return pieces <= TABLEBASE_MAX_PIECES && castling === '-'
+}
+
+/** SCT scale: mates within 10 moves keep the mate encoding, longer wins are a flat ±8000. */
+function tablebaseCp(category: TablebaseCategory, dtm: number | null): number {
+  if (category === 'draw') return 0
+  const sign = category === 'win' ? 1 : -1
+  if (dtm !== null) {
+    const moves = Math.max(1, Math.ceil(Math.abs(dtm) / 2))
+    if (moves <= 10) return sign * (10000 - moves * 100)
+  }
+  return sign * 8000
+}
+
+/**
+ * Exact result from the Syzygy tables. Returns null for positions outside the
+ * tables, unknown categories and network errors (the caller falls back to the
+ * cloud evals). Scores are converted to White's point of view.
+ */
+export async function fetchTablebaseEval(
+  fen: string,
+  timeoutMs = 2000,
+  retries = 0,
+): Promise<EvalResult | null> {
+  if (!isTablebasePosition(fen)) return null
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    let res: Response | null = null
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      res = await fetch(`${TABLEBASE_URL}?fen=${encodeURIComponent(fen)}`, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json', 'User-Agent': 'SmartChessTrainer/1.0 (+coursework project)' },
+      })
+    } catch {
+      res = null
+    } finally {
+      clearTimeout(timer)
+    }
+    if (res?.ok) {
+      let data: { category?: string; dtz?: number | null; dtm?: number | null; checkmate?: boolean; stalemate?: boolean; moves?: Array<{ uci?: string }> }
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        data = await res.json()
+      } catch {
+        return null
+      }
+      const raw = data.category ?? ''
+      const category: TablebaseCategory | null =
+        raw === 'win' ? 'win'
+          : raw === 'loss' ? 'loss'
+            : raw === 'draw' || raw === 'cursed-win' || raw === 'blessed-loss' ? 'draw'
+              : null
+      // Terminal positions have no moves; minimax already scores mate/stalemate.
+      if (!category || data.checkmate || data.stalemate || !data.moves?.length) return null
+      const dtm = typeof data.dtm === 'number' ? data.dtm : null
+      const cp = tablebaseCp(category, dtm)
+      return {
+        score_cp: sideToMove(fen) === 'w' ? cp : 0 - cp, // 0 - x avoids -0 for draws
+        best_move: data.moves[0].uci ?? null,
+        depth: 0,
+        source: 'tablebase',
+        tablebase: { category, dtz: typeof data.dtz === 'number' ? data.dtz : null, dtm },
+      }
+    }
+    if (res && res.status !== 429 && res.status < 500) return null
+    if (attempt < retries) {
+      // eslint-disable-next-line no-await-in-loop
+      await sleep(150 * (attempt + 1))
+    }
+  }
+  return null
+}
+
+// ── chessdb.cn (Chess Cloud Database) ─────────────────────────────
+
+export const CHESSDB_URL = 'https://www.chessdb.cn/cdb.php'
+
+/**
+ * chessdb.cn scores are from the side to move: |s| >= 29000 is a mate
+ * (30000 − plies), |s| >= 20000 an endgame-tablebase win without a distance.
+ * Returns White-POV centipawns in SCT's scale (mate = ±(10000 − moves·100)).
+ */
+export function chessdbScoreToCp(score: number, sideToMove: 'w' | 'b'): number {
+  const abs = Math.abs(score)
+  let cp: number
+  if (abs >= 29000) {
+    const moves = Math.max(1, Math.ceil((30000 - abs) / 2))
+    cp = Math.sign(score) * (10000 - moves * 100)
+  } else if (abs >= 20000) {
+    // Tablebase win: decisive but distance unknown — keep it below the mate band.
+    cp = Math.sign(score) * 8000
+  } else {
+    cp = score
+  }
+  return sideToMove === 'w' ? cp : 0 - cp
+}
+
+const sideToMove = (fen: string): 'w' | 'b' => (fen.split(' ')[1] === 'b' ? 'b' : 'w')
+
+async function fetchChessdb(params: string, timeoutMs: number, retries: number): Promise<unknown | null> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    let res: Response | null = null
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      res = await fetch(`${CHESSDB_URL}?${params}&json=1`, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      })
+    } catch {
+      res = null
+    } finally {
+      clearTimeout(timer)
+    }
+    if (res?.ok) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        return await res.json()
+      } catch {
+        return null
+      }
+    }
+    if (res && res.status !== 429 && res.status < 500) return null
+    if (attempt < retries) {
+      // eslint-disable-next-line no-await-in-loop
+      await sleep(150 * (attempt + 1))
+    }
+  }
+  return null
+}
+
+/**
+ * Best line from chessdb.cn (`action=querypv`). Returns null for positions the
+ * database does not know (`status: "unknown"`), terminal positions and errors.
+ */
+export async function fetchChessdbEval(
+  fen: string,
+  timeoutMs = 2000,
+  retries = 0,
+): Promise<EvalResult | null> {
+  const data = (await fetchChessdb(
+    `action=querypv&board=${encodeURIComponent(fen)}`,
+    timeoutMs,
+    retries,
+  )) as { status?: string; score?: number; depth?: number; pv?: string[] } | null
+  if (!data || data.status !== 'ok' || typeof data.score !== 'number') return null
+  return {
+    score_cp: chessdbScoreToCp(data.score, sideToMove(fen)),
+    best_move: data.pv?.[0] ?? null,
+    depth: data.depth ?? 0,
+    source: 'chessdb',
+  }
+}
+
+export interface CloudMove {
+  uci: string
+  san: string
+  /** White-POV centipawns. */
+  score_cp: number
+  /** chessdb.cn quality mark: '!', '!?', '?' or '' */
+  note: string
+  /** Win rate for the side to move, percent (when chessdb.cn reports it). */
+  winrate: number | null
+}
+
+/** All known moves of a position with scores (`action=queryall`), best first. */
+export async function fetchChessdbMoves(
+  fen: string,
+  timeoutMs = 2500,
+  retries = 0,
+): Promise<CloudMove[] | null> {
+  const data = (await fetchChessdb(
+    `action=queryall&board=${encodeURIComponent(fen)}`,
+    timeoutMs,
+    retries,
+  )) as {
+    status?: string
+    moves?: Array<{ uci?: string; san?: string; score?: number | string; note?: string; winrate?: string }>
+  } | null
+  if (!data) return null
+  if (data.status !== 'ok') return data.status === 'unknown' ? [] : null
+  const stm = sideToMove(fen)
+  return (data.moves ?? [])
+    .filter((m) => m.uci && m.san && typeof m.score === 'number')
+    .map((m) => ({
+      uci: m.uci!,
+      san: m.san!,
+      score_cp: chessdbScoreToCp(m.score as number, stm),
+      note: (m.note ?? '').split(' ')[0].replace(/[^!?]/g, ''),
+      winrate: m.winrate !== undefined && Number.isFinite(Number(m.winrate)) ? Number(m.winrate) : null,
+    }))
 }
 
 /**
@@ -409,6 +659,9 @@ export async function fetchStockfishEval(
   }
 }
 
+/** Cloud evals (Lichess, chessdb.cn): up to 3 attempts on a dropped connection, timeout, 429 or 5xx. */
+export const LICHESS_RETRIES = 2
+
 export const DEFAULT_STOCKFISH_URL = 'https://stockfish.online/api/s/v2.php'
 
 /** A local UCI engine (e.g. Stockfish WASM inside the Worker) that the adapter can drive. */
@@ -420,7 +673,7 @@ export const WASM_DEFAULT_DEPTH = 12
 
 /**
  * Unified evaluation.
- * - mode 'live' (default): Lichess Cloud -> Stockfish HTTP/UCI (STOCKFISH_URL or default) -> alpha-beta Minimax.
+ * - mode 'live' (default): Syzygy tablebase (≤ 7 pieces) -> Lichess Cloud -> chessdb.cn -> Stockfish HTTP/UCI (STOCKFISH_URL or default) -> alpha-beta Minimax.
  * - mode 'wasm' (opt-in, dev): local Stockfish WASM engine -> alpha-beta Minimax. No network.
  */
 export async function evaluatePositionAsync(
@@ -434,6 +687,10 @@ export async function evaluatePositionAsync(
     engine?: EngineLike | null
     engineDepth?: number
     engineTimeoutMs?: number
+    /** Ask the Syzygy tablebase first for ≤ 7-piece positions (default true). */
+    tablebase?: boolean
+    /** Query chessdb.cn after Lichess (default true). */
+    chessdb?: boolean
   } = {},
 ): Promise<EvalResult> {
   if (options.mode === 'wasm') {
@@ -452,12 +709,22 @@ export async function evaluatePositionAsync(
     return evaluatePosition(fen, fallbackDepth)
   }
 
+  if (options.tablebase !== false && isTablebasePosition(fen)) {
+    const tb = await fetchTablebaseEval(fen, options.timeoutMs ?? 1500, options.retries ?? LICHESS_RETRIES)
+    if (tb) return tb
+  }
+
   const cloud = await fetchLichessCloudEval(
     fen,
     options.timeoutMs ?? 1500,
-    options.retries ?? 0,
+    options.retries ?? LICHESS_RETRIES,
   )
   if (cloud) return cloud
+
+  if (options.chessdb !== false) {
+    const cdb = await fetchChessdbEval(fen, options.timeoutMs ?? 1500, options.retries ?? LICHESS_RETRIES)
+    if (cdb) return cdb
+  }
 
   const sfUrl = options.stockfishUrl ?? DEFAULT_STOCKFISH_URL
   if (sfUrl && sfUrl !== 'none') {

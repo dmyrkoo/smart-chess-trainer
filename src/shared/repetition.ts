@@ -90,7 +90,8 @@ export function calculateSM2(
 
   // Update Ease Factor: EF' = EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
   const qDiff = 5 - quality
-  easeFactor = easeFactor + (0.1 - qDiff * (0.08 + qDiff * 0.02))
+  const easeAdjustment = 0.1 - qDiff * (0.08 + qDiff * 0.02)
+  easeFactor += easeAdjustment
   if (easeFactor < 1.3) {
     easeFactor = 1.3
   }

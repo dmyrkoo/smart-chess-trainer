@@ -61,7 +61,7 @@ export function AdminAuditPanel() {
         <div>
           <h2>Журнал безпеки (останні 100 відмов)</h2>
           <p className="panel-desc">
-            Перегляд спроб несанкціонованого доступу до ресурсів (`access_denial_log`). Доступно лише адміністратору.
+            Перегляд спроб несанкціонованого доступу до ресурсів. Доступно лише адміністратору.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>

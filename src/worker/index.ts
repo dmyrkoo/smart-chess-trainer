@@ -8,6 +8,11 @@ import { checkRateLimit, resetRateLimits } from './middleware/rate-limit.ts'
 import { gamesRouter, runAnalysis } from './routes/games.ts'
 import { sweep } from './queue/analysis-queue.ts'
 import { positionsRouter } from './routes/positions.ts'
+import { openingsRouter } from './routes/openings.ts'
+import { lichessRouter } from './routes/lichess.ts'
+import { repertoireRouter } from './routes/repertoire.ts'
+import { forYouRouter } from './routes/foryou.ts'
+import { assignmentsRouter } from './routes/assignments.ts'
 import { puzzlesRouter } from './routes/puzzles.ts'
 import { trainerRouter } from './routes/trainer.ts'
 import { adminRouter } from './routes/admin.ts'
@@ -35,6 +40,9 @@ const RATE_LIMITS: Record<string, { max: number; windowMs: number }> = {
   '/api/games/import-batch': { max: 10, windowMs: 60_000 },
   '/api/puzzles/import-book': { max: 10, windowMs: 60_000 },
   '/api/positions/analyze': { max: 20, windowMs: 60_000 },
+  '/api/lichess/import': { max: 3, windowMs: 60_000 },
+  '/api/chesscom/import': { max: 3, windowMs: 60_000 },
+  '/api/repertoire': { max: 60, windowMs: 60_000 },
   '/api/demo/session': { max: 20, windowMs: 60_000 },
 }
 const ATTEMPT_RATE = { max: 60, windowMs: 60_000 }
@@ -72,6 +80,11 @@ app.use('/api/*', async (c, next) => {
 app.route('/', authRouter)
 app.route('/', gamesRouter)
 app.route('/', positionsRouter)
+app.route('/', openingsRouter)
+app.route('/', lichessRouter)
+app.route('/', repertoireRouter)
+app.route('/', forYouRouter)
+app.route('/', assignmentsRouter)
 app.route('/', puzzlesRouter)
 app.route('/', trainerRouter)
 app.route('/', adminRouter)
@@ -79,7 +92,7 @@ app.route('/', adminRouter)
 // Error handling
 app.onError((error, c) => {
   if (error instanceof SyntaxError) {
-    return c.json({ error: 'Невалідний запит.' }, 400)
+    return c.json({ error: 'Некоректний запит.' }, 400)
   }
   console.error('SCT request failed', error.name)
   return c.json({ error: 'Не вдалося виконати запит. Спробуйте ще раз.' }, 500)

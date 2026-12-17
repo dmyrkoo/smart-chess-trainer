@@ -1,4 +1,4 @@
-import { isLocalDemoHost } from '../../shared/demo-host.ts'
+import { isLocalDemoHost, isPrivateLanHost } from '../../shared/demo-host.ts'
 import { Hono, type MiddlewareHandler } from 'hono'
 import {
   createFreebuffAuth,
@@ -33,6 +33,21 @@ function localDemoOrigin(origin: string): boolean {
   try { return isLocalDemoHost(new URL(origin).hostname) } catch { return false }
 }
 
+/**
+ * Dev only (APP_ORIGIN is localhost): also accept http://<private LAN IP>:<same port>,
+ * so friends on the same Wi-Fi can open the dev server. Never applies to a deployed origin.
+ */
+function lanDevOrigin(appOrigin: string, origin: string): boolean {
+  if (!localDemoOrigin(appOrigin)) return false
+  try {
+    const app = new URL(appOrigin)
+    const req = new URL(origin)
+    return req.protocol === 'http:' && req.port === app.port && isPrivateLanHost(req.hostname)
+  } catch {
+    return false
+  }
+}
+
 export const authRouter = new Hono<Context>()
 
 export const authMiddleware: MiddlewareHandler<Context> = async (c, next) => {
@@ -47,7 +62,8 @@ export const authMiddleware: MiddlewareHandler<Context> = async (c, next) => {
       (origin &&
         (origin === c.env.APP_ORIGIN ||
           origin === 'http://localhost:5184' ||
-          origin === 'http://127.0.0.1:5184'))
+          origin === 'http://127.0.0.1:5184' ||
+          lanDevOrigin(c.env.APP_ORIGIN, origin)))
     if (!allowed) {
       return c.json({ error: 'Міжсайтовий запит відхилено.' }, 403)
     }

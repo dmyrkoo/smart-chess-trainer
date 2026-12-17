@@ -14,12 +14,19 @@ import {
 } from './lib/annotations'
 
 const names = {
-  p: 'pawn',
-  n: 'knight',
-  b: 'bishop',
-  r: 'rook',
-  q: 'queen',
-  k: 'king',
+  p: 'пішак',
+  n: 'кінь',
+  b: 'слон',
+  r: 'тура',
+  q: 'ферзь',
+  k: 'король',
+}
+
+function pieceLabel(color: Color, type: PieceSymbol) {
+  const side = type === 'r'
+    ? color === 'w' ? 'біла' : 'чорна'
+    : color === 'w' ? 'білий' : 'чорний'
+  return `${side} ${names[type]}`
 }
 
 type Drag = {
@@ -193,7 +200,7 @@ export function Board({
         ref={root}
         className="chess-board"
         role="group"
-        aria-label="Chessboard"
+        aria-label="Шахівниця"
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           if (event.button === 2) {
@@ -248,7 +255,7 @@ export function Board({
             <button
               key={square}
               className={`square ${light ? 'light' : 'dark'} ${last ? 'last-move' : ''} ${selected === square ? 'selected' : ''} ${isBestTarget ? 'best-move-target' : ''} ${p?.type === 'k' && p.color === chess.turn() && chess.inCheck() ? 'in-check' : ''}`}
-              aria-label={`${square}${p ? ` ${p.color === 'w' ? 'White' : 'Black'} ${names[p.type]}` : ''}`}
+              aria-label={p ? `${square}, ${pieceLabel(p.color, p.type)}` : square}
               aria-pressed={selected === square}
               onPointerDown={(event) => {
                 if (event.button !== 0 || !enabled) return
@@ -395,7 +402,7 @@ export function Board({
           <div
             className="promotion-backdrop"
             role="dialog"
-            aria-label="Promote pawn"
+            aria-label="Перетворення пішака"
             aria-modal="true"
           >
             <div className="promotion-choices">
@@ -403,7 +410,7 @@ export function Board({
                 <button
                   autoFocus={type === 'q'}
                   key={type}
-                  aria-label={`Promote to ${names[type]}`}
+                  aria-label={`Обрати фігуру «${names[type]}»`}
                   onClick={() => {
                     onMove(promotion.from, promotion.to, type)
                     setPromotion(null)
@@ -416,7 +423,7 @@ export function Board({
                 className="promotion-cancel"
                 onClick={() => setPromotion(null)}
               >
-                Cancel
+                Скасувати
               </button>
             </div>
           </div>

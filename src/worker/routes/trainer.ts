@@ -19,7 +19,7 @@ const handleTrainerLink = async (c: HonoContext<Context>) => {
   try {
     body = await c.req.json()
   } catch {
-    return c.json({ error: 'Невалідний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
+    return c.json({ error: 'Некоректний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
   }
 
   const studentId = body.student_id?.trim()
@@ -38,25 +38,36 @@ const handleTrainerLink = async (c: HonoContext<Context>) => {
   const now = Date.now()
   const expiresAt = body.expires_at && body.expires_at > now ? body.expires_at : now + 90 * MS_PER_DAY
 
-  // One row per (trainer, student) pair (D-04). Re-linking an active student
-  // keeps the original assigned_at and extends expiry; an expired link is
-  // revived with a fresh assigned_at. The unique pair index makes this atomic.
+  if (studentId === player.id) {
+    return c.json({ error: 'Не можна додати себе як учня.', field: 'student_id', reason: 'self_link' }, 400)
+  }
+
+  // A1-01: a trainer link starts as 'pending' until the student accepts it.
+  // Admin links are active at once. Re-linking an active student keeps the
+  // link active and its assigned_at; any other state becomes a fresh request.
+  const initialStatus = player.role === 'admin' ? 'active' : 'pending'
+
+  // One row per (trainer, student) pair (D-04); the unique pair index makes this atomic.
   await c.env.DB.prepare(`
-    INSERT INTO trainer_student (trainer_id, student_id, assigned_at, expires_at)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO trainer_student (trainer_id, student_id, assigned_at, expires_at, status)
+    VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(trainer_id, student_id) DO UPDATE SET
       assigned_at = CASE
-        WHEN trainer_student.expires_at > ? THEN trainer_student.assigned_at
+        WHEN trainer_student.status = 'active' AND trainer_student.expires_at > ? THEN trainer_student.assigned_at
         ELSE excluded.assigned_at
       END,
+      status = CASE
+        WHEN trainer_student.status = 'active' AND trainer_student.expires_at > ? THEN 'active'
+        ELSE excluded.status
+      END,
       expires_at = excluded.expires_at
-  `).bind(player.id, studentId, now, expiresAt, now).run()
+  `).bind(player.id, studentId, now, expiresAt, initialStatus, now, now).run()
 
   const link = await c.env.DB.prepare(
-    'SELECT assigned_at, expires_at FROM trainer_student WHERE trainer_id = ? AND student_id = ?',
+    'SELECT assigned_at, expires_at, status FROM trainer_student WHERE trainer_id = ? AND student_id = ?',
   )
     .bind(player.id, studentId)
-    .first<{ assigned_at: number; expires_at: number }>()
+    .first<{ assigned_at: number; expires_at: number; status: string }>()
 
   return c.json({
     trainer_id: player.id,
@@ -64,6 +75,7 @@ const handleTrainerLink = async (c: HonoContext<Context>) => {
     student_name: student.name,
     assigned_at: link?.assigned_at ?? now,
     expires_at: link?.expires_at ?? expiresAt,
+    status: link?.status ?? initialStatus,
   }, 201)
 }
 
@@ -78,22 +90,24 @@ trainerRouter.get('/api/trainer/students', async (c) => {
   }
 
   const now = Date.now()
-  // Return only the latest active link per student (dedupe for display).
+  // Active links and requests still waiting for the student's consent.
   const { results } = await c.env.DB.prepare(`
     SELECT
       ts.student_id,
       u.name AS student_name,
       ts.assigned_at,
-      ts.expires_at
+      ts.expires_at,
+      ts.status
     FROM trainer_student ts
     JOIN users u ON u.id = ts.student_id
-    WHERE ts.trainer_id = ? AND ts.expires_at > ?
+    WHERE ts.trainer_id = ? AND ts.expires_at > ? AND ts.status IN ('active', 'pending')
     ORDER BY ts.assigned_at DESC
   `).bind(player.id, now).all<{
     student_id: string
     student_name: string
     assigned_at: number
     expires_at: number
+    status: 'active' | 'pending'
   }>()
 
   return c.json(results || [])
@@ -112,7 +126,57 @@ trainerRouter.delete('/api/trainer/students/:student_id', async (c) => {
     'UPDATE trainer_student SET expires_at = ? WHERE trainer_id = ? AND student_id = ? AND expires_at > ?',
   ).bind(now, player.id, studentId, now).run()
 
-  return c.json({ success: true, message: "Зв'язок завершено." })
+  return c.json({ success: true, message: 'Зв’язок завершено.' })
+})
+
+// Student side (A1-01): see trainer requests and active trainers, accept,
+// decline or revoke. Every user acts only on links where they are the student.
+trainerRouter.get('/api/student/trainers', async (c) => {
+  const player = c.get('player')
+  const now = Date.now()
+  const { results } = await c.env.DB.prepare(`
+    SELECT ts.trainer_id, u.name AS trainer_name, ts.assigned_at, ts.expires_at, ts.status
+    FROM trainer_student ts
+    JOIN users u ON u.id = ts.trainer_id
+    WHERE ts.student_id = ? AND ts.expires_at > ? AND ts.status IN ('active', 'pending')
+    ORDER BY ts.status DESC, ts.assigned_at DESC
+  `).bind(player.id, now).all<{
+    trainer_id: string
+    trainer_name: string
+    assigned_at: number
+    expires_at: number
+    status: 'active' | 'pending'
+  }>()
+  return c.json({ student_id: player.id, items: results || [] })
+})
+
+trainerRouter.post('/api/student/trainers/:trainer_id/accept', async (c) => {
+  const player = c.get('player')
+  const trainerId = c.req.param('trainer_id')
+  const now = Date.now()
+  const res = await c.env.DB.prepare(`
+    UPDATE trainer_student SET status = 'active', assigned_at = ?
+    WHERE trainer_id = ? AND student_id = ? AND status = 'pending' AND expires_at > ?
+  `).bind(now, trainerId, player.id, now).run()
+  if (!res.meta?.changes) {
+    return c.json({ error: 'Запит тренера не знайдено.', field: 'trainer_id', reason: 'request_not_found' }, 404)
+  }
+  return c.json({ success: true, status: 'active' })
+})
+
+trainerRouter.post('/api/student/trainers/:trainer_id/decline', async (c) => {
+  const player = c.get('player')
+  const trainerId = c.req.param('trainer_id')
+  const now = Date.now()
+  // Declines a pending request or revokes an active link; access ends at once.
+  const res = await c.env.DB.prepare(`
+    UPDATE trainer_student SET status = 'declined', expires_at = ?
+    WHERE trainer_id = ? AND student_id = ? AND status IN ('active', 'pending') AND expires_at > ?
+  `).bind(now, trainerId, player.id, now).run()
+  if (!res.meta?.changes) {
+    return c.json({ error: 'Зв’язок з тренером не знайдено.', field: 'trainer_id', reason: 'request_not_found' }, 404)
+  }
+  return c.json({ success: true, status: 'declined' })
 })
 
 trainerRouter.get('/api/trainer/students/:id/progress', async (c) => {
@@ -176,7 +240,7 @@ trainerRouter.get('/api/trainer/students/:id/progress', async (c) => {
     const to = parsePeriod(rawTo, true)
     if (from === null || to === null) {
       return c.json(
-        { error: 'Невалідна дата періоду.', field: 'period', reason: 'invalid_period_date' },
+        { error: 'Некоректна дата періоду.', field: 'period', reason: 'invalid_period_date' },
         400,
       )
     }
@@ -203,6 +267,7 @@ trainerRouter.get('/api/trainer/students/:id/progress', async (c) => {
     JOIN game_move gm ON gm.game_id = g.id
     JOIN move_classification mc ON mc.game_move_id = gm.id
     WHERE g.owner_id = ? AND g.created_at BETWEEN ? AND ?
+      AND ((g.owner_color = 'w' AND gm.half_move % 2 = 1) OR (g.owner_color = 'b' AND gm.half_move % 2 = 0))
   `).bind(studentId, periodFrom, periodTo).first<{ total_classified: number; accurate_moves: number }>()
 
   const totalClassified = movesRes?.total_classified ?? 0
@@ -247,6 +312,7 @@ trainerRouter.get('/api/trainer/students/:id/progress', async (c) => {
     JOIN game_move gm ON gm.game_id = g.id
     JOIN move_classification mc ON mc.game_move_id = gm.id
     WHERE g.owner_id = ? AND g.created_at BETWEEN ? AND ?
+      AND ((g.owner_color = 'w' AND gm.half_move % 2 = 1) OR (g.owner_color = 'b' AND gm.half_move % 2 = 0))
   `).bind(studentId, prevFrom, periodFrom).first<{ total_classified: number; accurate_moves: number }>()
 
   const prevTotal = prevMovesRes?.total_classified ?? 0

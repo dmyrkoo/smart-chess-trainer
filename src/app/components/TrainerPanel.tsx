@@ -1,6 +1,8 @@
+import { formatUkNumber, formatUkPercent } from '../lib/format-uk'
 import { useState, useEffect } from 'react'
 import { Trophy, UserPlus, Users, AlertCircle, TrendingUp, TrendingDown, CheckCircle, LoaderCircle } from 'lucide-react'
 import type { StudentProgress, UserRole } from '../../shared/sct-types.ts'
+import { StudentAssignments } from './StudentAssignments'
 
 export interface TrainerPanelProps {
   userRole: UserRole
@@ -8,7 +10,7 @@ export interface TrainerPanelProps {
 
 export function TrainerPanel({ userRole }: TrainerPanelProps) {
   const [students, setStudents] = useState<
-    { student_id: string; student_name: string; assigned_at: number; expires_at: number }[]
+    { student_id: string; student_name: string; assigned_at: number; expires_at: number; status?: 'active' | 'pending' }[]
   >([])
   const [selectedStudentProgress, setSelectedStudentProgress] = useState<StudentProgress | null>(null)
   const [newStudentId, setNewStudentId] = useState('')
@@ -30,6 +32,8 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
 
   useEffect(() => {
     loadStudents()
+    window.addEventListener('focus', loadStudents)
+    return () => window.removeEventListener('focus', loadStudents)
   }, [isTrainerOrAdmin])
 
   const handleLinkStudent = async () => {
@@ -46,9 +50,11 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ student_id: newStudentId.trim() }),
       })
-      const data = (await res.json()) as { error?: string; student_name: string }
-      if (!res.ok) throw new Error(data.error || "Не вдалося прив'язати учня.")
-      setSuccess(`Учня ${data.student_name} успішно прив'язано до вашого кабінету!`)
+      const data = (await res.json()) as { error?: string; student_name: string; status?: string }
+      if (!res.ok) throw new Error(data.error || "Не вдалося прив’язати учня.")
+      setSuccess(data.status === 'pending'
+        ? `Запит надіслано учню ${data.student_name}. Аналітика відкриється, коли учень підтвердить зв’язок у розділі «Вправи».`
+        : `Учня ${data.student_name} додано до вашого кабінету.`)
       setNewStudentId('')
       loadStudents()
     } catch (err) {
@@ -110,20 +116,20 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
   }
 
   const handleUnlink = async (studentId: string, studentName: string) => {
-    if (!window.confirm(`Завершити зв'язок з учнем ${studentName}? Доступ до аналітики буде закрито.`)) {
+    if (!window.confirm(`Завершити зв’язок з учнем ${studentName}? Доступ до аналітики буде закрито.`)) {
       return
     }
     try {
       const res = await fetch(`/api/trainer/students/${studentId}`, { method: 'DELETE' })
       if (res.ok) {
-        setSuccess("Зв'язок з учнем завершено.")
+        setSuccess("Зв’язок з учнем завершено.")
         if (selectedStudentProgress?.student_id === studentId) {
           setSelectedStudentProgress(null)
         }
         loadStudents()
       } else {
         const data = (await res.json()) as { error?: string }
-        setError(data.error || "Не вдалося завершити зв'язок.")
+        setError(data.error || "Не вдалося завершити зв’язок.")
       }
     } catch (err) {
       setError((err as Error).message)
@@ -136,7 +142,7 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
         <div className="alert alert-warning">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <div>
-            <strong>Кабінет тренера доступний для користувачів з роллю Тренер або Адміністратор.</strong>
+            <strong>Кабінет тренера доступний для користувачів з роллю тренера або адміністратора.</strong>
             <p className="text-sm mt-1">Зверніться до адміністратора для зміни вашої ролі.</p>
           </div>
         </div>
@@ -148,9 +154,9 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
     <div className="panel trainer-panel">
       <div className="panel-header">
         <div>
-          <h2>Кабінет тренера (Контроль учнів та аналітика)</h2>
+          <h2>Кабінет тренера (контроль учнів та аналітика)</h2>
           <p className="panel-desc">
-            Відстежуйте прогрес підопічних, точність ходів, динаміку розв'язання вправ та помилки.
+            Відстежуйте прогрес учнів, точність ходів, динаміку розв’язання вправ та помилки.
           </p>
         </div>
       </div>
@@ -171,12 +177,12 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
 
       {/* Link new student form */}
       <div className="trainer-link-box">
-        <h3>Прив'язати нового учня</h3>
+        <h3>Прив’язати нового учня</h3>
         <div className="trainer-link-form">
           <input
             type="text"
             className="input"
-            placeholder="Введіть UUID учня..."
+            placeholder="Введіть ідентифікатор учня…"
             value={newStudentId}
             onChange={(e) => {
               setNewStudentId(e.target.value)
@@ -257,7 +263,7 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
           )}
         </div>
         <p className="panel-desc">
-          Період застосовується до партій і спроб розв'язання. Динаміка порівнюється з попереднім періодом такої ж довжини.
+          Період охоплює партії та спроби розв’язання. Динаміка порівнюється з попереднім періодом такої самої довжини.
         </p>
       </div>
 
@@ -273,25 +279,27 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
                 <div
                   key={st.student_id}
                   className={`student-item ${selectedStudentProgress?.student_id === st.student_id ? 'active' : ''}`}
-                  onClick={() => loadProgress(st.student_id)}
+                  onClick={() => { if (st.status !== 'pending') loadProgress(st.student_id) }}
                 >
                   <Users className="w-4 h-4 mr-2 text-blue-400" />
-                  <button type="button" className="student-info" onClick={(event) => { event.stopPropagation(); loadProgress(st.student_id) }}>
+                  <button type="button" className="student-info" disabled={st.status === 'pending'} onClick={(event) => { event.stopPropagation(); loadProgress(st.student_id) }}>
                     <strong>{st.student_name}</strong>
                     <span className="student-expiry">
-                      Доступ до: {new Date(st.expires_at).toLocaleDateString('uk-UA')}
+                      {st.status === 'pending'
+                        ? 'Очікує підтвердження учня'
+                        : `Доступ до: ${new Date(st.expires_at).toLocaleDateString('uk-UA')}`}
                     </span>
                   </button>
                   <button
                     type="button"
                     className="btn btn-sm btn-secondary"
-                    title="Завершити зв'язок"
+                    title={st.status === 'pending' ? 'Скасувати запит' : 'Завершити зв’язок'}
                     onClick={(e) => {
                       e.stopPropagation()
                       handleUnlink(st.student_id, st.student_name)
                     }}
                   >
-                    Відв'язати
+                    {st.status === 'pending' ? 'Скасувати' : 'Відв’язати'}
                   </button>
                 </div>
               ))}
@@ -319,17 +327,17 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
                 </div>
                 <div className="progress-metric-box">
                   <span className="box-title">Середня точність</span>
-                  <span className="box-val text-emerald-400">{selectedStudentProgress.accuracy_pct}%</span>
+                  <span className="box-val text-emerald-400">{formatUkPercent(selectedStudentProgress.accuracy_pct)}</span>
                 </div>
                 <div className="progress-metric-box">
-                  <span className="box-title">Розв'язано вправ</span>
+                  <span className="box-title">Розв’язано вправ</span>
                   <span className="box-val">
                     {selectedStudentProgress.puzzles_solved} / {selectedStudentProgress.puzzles_total}
                   </span>
                 </div>
                 <div className="progress-metric-box">
                   <span className="box-title">Спроб на вправу</span>
-                  <span className="box-val">{selectedStudentProgress.avg_attempts}</span>
+                  <span className="box-val">{formatUkNumber(selectedStudentProgress.avg_attempts)}</span>
                 </div>
               </div>
 
@@ -343,7 +351,7 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
                 )}
                 <span>
                   Динаміка: {selectedStudentProgress.improvement_trend > 0 ? '+' : ''}
-                  {selectedStudentProgress.improvement_trend} в.п.{' '}
+                  {formatUkNumber(selectedStudentProgress.improvement_trend)} відс. пункт.{' '}
                   {selectedStudentProgress.improvement_trend > 0
                     ? '— точність зростає'
                     : selectedStudentProgress.improvement_trend < 0
@@ -351,6 +359,7 @@ export function TrainerPanel({ userRole }: TrainerPanelProps) {
                       : '— без змін або немає даних за попередній період'}
                 </span>
               </div>
+              <StudentAssignments key={selectedStudentProgress.student_id} studentId={selectedStudentProgress.student_id} />
             </div>
           ) : (
             <div className="empty-state p-6">

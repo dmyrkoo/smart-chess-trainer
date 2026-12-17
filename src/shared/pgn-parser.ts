@@ -30,13 +30,21 @@ export function splitMultiPgn(content: string): string[] {
 
   let currentGameLines: string[] = []
   let hasMoves = false
+  // A {...} comment may span lines; a "[Tag]" line inside it is comment text, not a header.
+  let inComment = false
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const trimmed = line.trim()
 
     // Detect tag pair: [TagName "Value"]
-    const isTag = /^\[\s*([A-Za-z0-9_]+)\s+"(.*)"\s*\]$/.test(trimmed)
+    const isTag = !inComment && /^\[\s*([A-Za-z0-9_]+)\s+"(.*)"\s*\]$/.test(trimmed)
+    if (!isTag) {
+      for (const ch of trimmed) {
+        if (ch === '{') inComment = true
+        else if (ch === '}') inComment = false
+      }
+    }
 
     if (isTag) {
       // If we already encountered moves in the previous game and now encounter a new header block
@@ -102,7 +110,8 @@ export function parsePgnHeaders(pgn: string): ParsedGameSummary {
 
   let match: RegExpExecArray | null
   while ((match = tagRegex.exec(pgn)) !== null) {
-    headers[match[1]] = match[2]
+    // PGN escapes inside tag values: \" -> " and \\ -> \
+    headers[match[1]] = match[2].replace(/\\(["\\])/g, '$1')
   }
 
   return {

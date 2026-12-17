@@ -1,5 +1,7 @@
 import { Swords, Eye, LoaderCircle, AlertTriangle, CheckCircle2, Clock } from 'lucide-react'
 import type { GameSummary } from '../../shared/sct-types.ts'
+import { MistakeStatsCard, type TrainTarget } from './MistakeStatsCard'
+import { ForYouCard } from './ForYouCard'
 
 export interface GamesListPanelProps {
   games: GameSummary[]
@@ -10,6 +12,7 @@ export interface GamesListPanelProps {
   onSelectGame: (game: GameSummary) => void
   onDeleteGame?: (id: string) => void
   onImportClick: () => void
+  onTrain?: (target: TrainTarget) => void
 }
 
 export function GamesListPanel({
@@ -21,6 +24,7 @@ export function GamesListPanel({
   onSelectGame,
   onDeleteGame,
   onImportClick,
+  onTrain,
 }: GamesListPanelProps) {
   const totalCount = total ?? games.length
   const totalPages = Math.max(1, Math.ceil(totalCount / limit))
@@ -30,7 +34,7 @@ export function GamesListPanel({
       <div className="panel empty-state">
         <Swords className="w-12 h-12 empty-icon" />
         <h3>Немає імпортованих партій</h3>
-        <p>Імпортуйте вашу першу партію або цілу базу в PGN форматі для аналізу.</p>
+        <p>Імпортуйте одну або кілька партій у форматі PGN, щоб почати аналіз.</p>
         <button type="button" className="btn btn-primary mt-4" onClick={onImportClick}>
           Імпортувати PGN
         </button>
@@ -49,6 +53,9 @@ export function GamesListPanel({
           + Додати партію
         </button>
       </div>
+
+      <MistakeStatsCard refreshKey={games.filter((g) => g.status === 'complete').length} onTrain={onTrain} />
+      <ForYouCard refreshKey={games.filter((g) => g.status === 'complete').length} onTrain={onTrain} />
 
       <div className="games-grid">
         {games.map((g, idx) => {
@@ -99,7 +106,7 @@ export function GamesListPanel({
               <div className="game-card-body">
                 <div className="game-metric">
                   <span className="metric-label">Ходів:</span>
-                  <span className="metric-value">{g.move_count}</span>
+                  <span className="metric-value">{Math.ceil(g.move_count / 2)}</span>
                 </div>
                 <div className="game-metric">
                   <span className="metric-label">Зівків:</span>

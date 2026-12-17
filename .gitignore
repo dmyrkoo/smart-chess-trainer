@@ -1,26 +1,55 @@
-node_modules
-dist
-.wrangler
-.env
-.env.*
-.dev.vars
-.dev.vars.*
-!.dev.vars.example
-.DS_Store
+# Local settings, credentials and databases
+.env*
+.dev.vars*
+.wrangler/
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+*.pfx
+*.p12
+.npmrc
+
+# Dependencies, build output and generated engine files
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+/public/engine/
+/src/worker/engine/generated/*.mjs
+/src/worker/engine/generated/*.wasm
+
+# Local tests and editors
+__pycache__/
+*.py[cod]
+.venv*/
+test-results/
+playwright-report/
 *.log
-__pycache__
-*.pyc
-
-# Local scratch and temp files
-lecture15.txt
-"Лекція 15 Рекомендаційні ситеми.pdf"
-session-*.md
+.vscode/
 .idea/
+.DS_Store
+Thumbs.db
 
-# Stockfish GPL-3 engine assets (copied from node_modules by scripts/copy-engine.mjs)
-public/engine/
-src/worker/engine/generated/*
-!src/worker/engine/generated/stockfish.d.mts
-
-# Local backups of the coursework doc (history is in git)
-docs/backup/
+# Private material and local project notes
+*.pgn
+!/docs/LICHESS_DEMO_2.pgn
+*.cbh
+*.cbv
+*.zip
+*.7z
+*.rar
+*.docx
+*.pdf
+*.pptx
+/docs/reference_materials/
+/docs/defence/
+/plans/
+/.agents/
+/.codex/
+/.supergoal/
+/experiments/
+/docs/bench/
+/stockfish.exe

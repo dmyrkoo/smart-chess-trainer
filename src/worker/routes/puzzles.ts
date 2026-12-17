@@ -11,6 +11,7 @@ import {
 } from '../../shared/repetition.ts'
 import { parsePuzzleBook } from '../../shared/puzzle-book.ts'
 import type { PuzzleView, MoveCategory } from '../../shared/sct-types.ts'
+import { rankPuzzlesForPlayer } from './foryou.ts'
 
 export const puzzlesRouter = new Hono<Context>()
 
@@ -115,7 +116,7 @@ puzzlesRouter.post('/api/puzzles/import-book', async (c) => {
   try {
     body = await c.req.json()
   } catch {
-    return c.json({ error: 'Невалідний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
+    return c.json({ error: 'Некоректний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
   }
 
   const pgn = body.pgn?.trim()
@@ -303,7 +304,7 @@ puzzlesRouter.post('/api/puzzles/:id/attempt', async (c) => {
   try {
     body = await c.req.json()
   } catch {
-    return c.json({ error: 'Невалідний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
+    return c.json({ error: 'Некоректний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
   }
 
   const answer = body.answer?.trim()
@@ -337,7 +338,7 @@ puzzlesRouter.post('/api/puzzles/:id/attempt', async (c) => {
   const ply = Number.isInteger(body.ply) && (body.ply as number) >= 0 ? (body.ply as number) : 0
   if (ply >= movesLine.length) {
     return c.json(
-      { error: 'Невалідний індекс ходу у вправі.', field: 'ply', reason: 'invalid_ply' },
+      { error: 'Некоректний індекс ходу у вправі.', field: 'ply', reason: 'invalid_ply' },
       400,
     )
   }
@@ -493,6 +494,7 @@ puzzlesRouter.get('/api/puzzles/due', async (c) => {
   const player = c.get('player')
   const requestedPlayer = c.req.query('player_id')
   if (requestedPlayer !== undefined && requestedPlayer !== player.id) {
+    logDenial(c.env.DB, player.id, c.req.path, 'unauthorized_puzzle_queue_access')
     return c.json({ error: 'Доступ заборонено.', field: 'player_id', reason: 'access_denied' }, 403)
   }
   const now = Date.now()
@@ -501,6 +503,12 @@ puzzlesRouter.get('/api/puzzles/due', async (c) => {
   const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0)
   const originFilter = url.searchParams.get('origin')
   const themeFilter = url.searchParams.get('theme')?.trim() || null
+
+  // Personal ranking from the content-based recommender instead of the due order.
+  if (url.searchParams.get('for_you') === '1') {
+    const ranked = await rankPuzzlesForPlayer(c.env.DB, player.id, limit)
+    return c.json({ items: ranked.map(toPuzzleView), total: ranked.length, limit, offset: 0 })
+  }
 
   const ownerClause =
     originFilter === 'book'
@@ -600,6 +608,7 @@ puzzlesRouter.get('/api/puzzles/schedule', async (c) => {
           SELECT 1 FROM trainer_student ts
           WHERE ts.student_id = COALESCE(g.owner_id, p.owner_id)
             AND ts.trainer_id = ?
+            AND ts.status = 'active'
             AND ts.assigned_at <= ? AND ts.expires_at > ?
         )
         OR ? = 'admin'

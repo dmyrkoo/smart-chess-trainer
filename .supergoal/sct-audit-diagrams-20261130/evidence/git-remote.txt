@@ -1,2 +1,0 @@
-origin	https://github.com/dmyrkoo/smart-chess-trainer.git (fetch)
-origin	https://github.com/dmyrkoo/smart-chess-trainer.git (push)

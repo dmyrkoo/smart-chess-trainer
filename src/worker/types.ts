@@ -9,7 +9,7 @@ export type Env = {
   APP_ORIGIN: string
   /**
    * 'static' (tests): synchronous minimax, no network.
-   * 'live' (default): Lichess Cloud -> Stockfish HTTP -> minimax.
+   * 'live' (default): Syzygy tablebase -> Lichess Cloud -> chessdb.cn -> Stockfish HTTP -> minimax.
    * 'wasm' (opt-in, dev): in-Worker Stockfish WASM -> minimax; needs a SCT_WASM_ENGINE=1 build.
    */
   EVAL_MODE?: 'static' | 'live' | 'wasm'
@@ -61,7 +61,7 @@ export async function canAccessStudent(
   if (actor.role !== 'trainer') return false
   const now = Date.now()
   const link = await db.prepare(
-    'SELECT 1 FROM trainer_student WHERE trainer_id = ? AND student_id = ? AND assigned_at <= ? AND expires_at > ?',
+    "SELECT 1 FROM trainer_student WHERE trainer_id = ? AND student_id = ? AND status = 'active' AND assigned_at <= ? AND expires_at > ?",
   )
     .bind(actor.id, studentId, now, now)
     .first()

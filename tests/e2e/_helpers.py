@@ -55,6 +55,24 @@ def demo_session(context, role: str) -> dict:
     return response.json()
 
 
+def accept_trainer_requests(context) -> int:
+    """Student side of A1-01: accept every pending trainer request."""
+    listing = context.request.get(f"{BASE}/api/student/trainers")
+    assert listing.ok, listing.text()
+    accepted = 0
+    for item in listing.json()["items"]:
+        if item["status"] != "pending":
+            continue
+        res = context.request.post(
+            f"{BASE}/api/student/trainers/{item['trainer_id']}/accept",
+            data={},
+            headers={"Origin": BASE, "Content-Type": "application/json"},
+        )
+        assert res.ok, res.text()
+        accepted += 1
+    return accepted
+
+
 def guest_session(context) -> dict:
     response = context.request.post(
         f"{BASE}/api/session",

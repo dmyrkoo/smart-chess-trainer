@@ -6,7 +6,8 @@ import { SqliteD1 } from './helpers/d1-sqlite.ts'
 
 const origin = 'http://127.0.0.1:5184'
 const book = ['[Event "Opening drill"]', '[SetUp "1"]', `[FEN "${DEFAULT_POSITION}"]`, '', '1. e4 e5 2. Nf3 *'].join('\n')
-const game = '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#'
+// Black misses 2...Bxg4 — a puzzle with a unique answer (see checkUniqueSolution).
+const game = '1. e4 d5 2. Qg4 Nf6'
 
 interface PublicPuzzle {
   id: string

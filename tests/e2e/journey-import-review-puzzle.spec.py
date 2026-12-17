@@ -15,8 +15,10 @@ def run() -> None:
         page.goto(BASE, wait_until="networkidle")
 
         page.get_by_role("button", name="Імпорт", exact=True).click()
+        # 2...Nf6?? misses 2...Bxg4: a puzzle with a unique answer. (Fool's-mate
+        # blunders like 2.g4?? have many equally good answers and are rejected.)
         page.locator("textarea").first.fill(
-            '[Event "E2E Journey"]\n[White "W"]\n[Black "B"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1'
+            '[Event "E2E Journey"]\n[White "W"]\n[Black "B"]\n[Result "*"]\n\n1. e4 d5 2. Qg4 Nf6 *'
         )
         page.locator("main button.btn-primary").first.click()
 

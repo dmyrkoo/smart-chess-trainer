@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { pluralUk } from '../lib/format-uk'
+import { useEffect, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Search, LoaderCircle, AlertCircle, Sparkles, ArrowUpDown, Copy, Check, ExternalLink } from 'lucide-react'
 import { Board } from '../Board'
@@ -6,9 +7,25 @@ import { EvalBar } from './EvalBar'
 import { safeJson } from '../lib/safe-json'
 import { analyseLocally, useLocalEngineSetting, LOCAL_ENGINE_FALLBACK_MESSAGE } from '../lib/stockfish-engine'
 import { LocalEngineToggle } from './LocalEngineToggle'
+import type { TablebaseInfo } from '../../shared/eval-adapter'
 
-export function FenAnalyzePanel() {
-  const [fenInput, setFenInput] = useState('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3')
+const TB_RESULT: Record<TablebaseInfo['category'], string> = { win: 'виграш', draw: 'нічия', loss: 'поразка' }
+
+/** "Виграш білих" from the side-to-move category. */
+function tablebaseVerdict(tb: TablebaseInfo, fen: string): string {
+  if (tb.category === 'draw') return 'Нічия'
+  const stm = fen.split(' ')[1] === 'b' ? 'b' : 'w'
+  const winner = (tb.category === 'win') === (stm === 'w') ? 'білих' : 'чорних'
+  return `Виграш ${winner}`
+}
+
+/** Cached tablebase rows keep only the score: its sign is the exact result. */
+function scoreVerdict(cp: number): string {
+  return cp === 0 ? 'Нічия' : cp > 0 ? 'Виграш білих' : 'Виграш чорних'
+}
+
+export function FenAnalyzePanel({ initialFen }: { initialFen?: string } = {}) {
+  const [fenInput, setFenInput] = useState(initialFen ?? 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3')
   const [analyzedFen, setAnalyzedFen] = useState(fenInput)
   const [flipped, setFlipped] = useState(false)
   const [copiedFen, setCopiedFen] = useState(false)
@@ -20,6 +37,7 @@ export function FenAnalyzePanel() {
     cached?: boolean
     source?: string
     local?: boolean
+    tablebase?: TablebaseInfo
   } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -29,14 +47,14 @@ export function FenAnalyzePanel() {
   const handleAnalyze = async (fenToAnalyze = fenInput) => {
     const trimmed = fenToAnalyze.trim()
     if (!trimmed) {
-      setError('Введіть FEN рядок.')
+      setError('Введіть FEN-рядок.')
       return
     }
 
     try {
       new Chess(trimmed)
     } catch {
-      setError('Невалідний FEN запис позиції.')
+      setError('Некоректний FEN-запис позиції.')
       return
     }
 
@@ -83,15 +101,21 @@ export function FenAnalyzePanel() {
     handleAnalyze(fen)
   }
 
+  // Opened from a recommendation (e.g. an endgame study): analyse it straight away.
+  useEffect(() => {
+    if (initialFen) loadPreset(initialFen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFen])
+
   const turn = analyzedFen.split(' ')[1] === 'w' ? 'w' : 'b'
 
   return (
     <div className="panel fen-panel">
       <div className="panel-header">
         <div>
-          <h2>Калькулятор оцінки FEN (Lichess Cloud + Minimax)</h2>
+          <h2>Аналіз позиції FEN</h2>
           <p className="panel-desc">
-            Миттєвий аналіз довільної шахової позиції за допомогою хмарної бази оцінок Lichess та локального мінімакс-рушія.
+            Миттєвий аналіз довільної шахової позиції: хмарні бази оцінок Lichess і chessdb.cn, а якщо позиції там немає — Stockfish або локальний мінімакс-рушій.
           </p>
         </div>
       </div>
@@ -106,6 +130,9 @@ export function FenAnalyzePanel() {
           onChange={(e) => {
             setFenInput(e.target.value)
             setError('')
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !loading) handleAnalyze()
           }}
           spellCheck={false}
         />
@@ -154,7 +181,7 @@ export function FenAnalyzePanel() {
           className="btn-pill"
           onClick={() => loadPreset('r1b2rk1/ppp2ppp/2n5/2bqp3/8/P2P1N2/1PPB1PPP/RN1QKB1R w KQ - 0 8')}
         >
-          Морфі vs Дюк
+          Морфі — Дюк
         </button>
       </div>
 
@@ -230,20 +257,39 @@ export function FenAnalyzePanel() {
                 <span className="box-sub">відображено стрілкою на дошці</span>
               </div>
 
+              {evalResult.source === 'tablebase' ? (
+              <div className="eval-metric-box" data-testid="tablebase-result">
+                <span className="box-title">Таблиці ендшпілю</span>
+                <span className="box-val">
+                  {evalResult.tablebase ? tablebaseVerdict(evalResult.tablebase, evalResult.fen) : scoreVerdict(evalResult.score_cp)}
+                </span>
+                <span className="box-sub">
+                  {evalResult.tablebase && evalResult.tablebase.category !== 'draw' && evalResult.tablebase.dtm !== null
+                    && `Мат за ${pluralUk(Math.ceil(Math.abs(evalResult.tablebase.dtm) / 2), ['хід', 'ходи', 'ходів'])} · `}
+                  {evalResult.tablebase && evalResult.tablebase.dtz !== null && evalResult.tablebase.category !== 'draw'
+                    && `DTZ ${Math.abs(evalResult.tablebase.dtz)} · `}
+                  Джерело: Syzygy (tablebase.lichess.org){evalResult.cached && ' (збережена оцінка)'}
+                  {evalResult.tablebase && <span className="sr-only"> — {TB_RESULT[evalResult.tablebase.category]} для того, хто ходить</span>}
+                </span>
+              </div>
+              ) : (
               <div className="eval-metric-box">
                 <span className="box-title">Глибина аналізу</span>
-                <span className="box-val">{evalResult.depth} напівходів</span>
+                <span className="box-val">{pluralUk(evalResult.depth, ['напівхід', 'напівходи', 'напівходів'])}</span>
                 <span className="box-sub">
                   Джерело: {evalResult.source === 'lichess'
-                    ? 'Lichess Cloud Database'
+                    ? 'Хмарна база Lichess'
+                    : evalResult.source === 'chessdb'
+                      ? 'Хмарна база chessdb.cn'
                     : evalResult.source === 'minimax'
-                      ? 'Minimax Alpha-Beta'
+                      ? 'Minimax з альфа-бета-відсіканням'
                       : evalResult.source === 'stockfish'
                         ? evalResult.local ? 'Stockfish (локально, у браузері)' : 'Stockfish'
                         : 'невідоме'}
-                  {evalResult.cached && ' (з кешу D1)'}
+                  {evalResult.cached && ' (збережена оцінка)'}
                 </span>
               </div>
+              )}
             </div>
           </div>
         )}

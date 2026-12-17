@@ -16,3 +16,29 @@ Smart Chess Trainer (MIT) does not include, link or modify Stockfish source code
 - optionally inside the Cloudflare Worker when built with `SCT_WASM_ENGINE=1` (development only, see README).
 
 Anyone receiving the engine files can obtain the corresponding source from the upstream links above under GPL-3.0.
+
+## Online data services (queried at runtime, nothing redistributed)
+
+SCT sends only a position (FEN) or a public username to these services, with the generic
+User-Agent `SmartChessTrainer/1.0 (+coursework project)`. Answers are cached per Worker
+isolate and rate-limited per player; no data from them is bundled with SCT.
+
+| Service | Used for | Endpoint |
+|---|---|---|
+| Lichess Cloud Evaluation | position evaluation | `lichess.org/api/cloud-eval` |
+| Lichess Syzygy tablebase | exact endgame results (≤ 7 pieces) | `tablebase.lichess.org/standard` |
+| Lichess Opening Explorer (masters) | master-game move statistics, novelties | `explorer.lichess.org/masters` |
+| Lichess Games API | importing the player's own / an opponent's public games | `lichess.org/api/games/user/{username}` |
+| Chess.com Published-Data API | importing the player's own public games | `api.chess.com/pub/player/{username}/games/...` |
+| chessdb.cn (Chess Cloud Database) | position evaluation, scores of all moves | `www.chessdb.cn/cdb.php` |
+| stockfish.online | fallback evaluation | `stockfish.online/api/s/v2.php` |
+
+The terms of use of each service apply; check them before any commercial deployment.
+
+## Credited idea: The Grand Novelty Grinder — Apache-2.0
+
+- **Project:** "The Grand Novelty Grinder" by Sami Kiminki, licensed under the Apache License 2.0.
+- **What SCT takes:** only the idea — engine-approved moves that masters rarely or never played
+  are surfaced as novelties. SCT contains **no code** from it: `src/shared/masters.ts` is an
+  independent implementation that uses chessdb.cn instead of Lc0 and the Lichess masters
+  database for frequencies.

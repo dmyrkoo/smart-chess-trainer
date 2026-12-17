@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from _helpers import BASE, demo_session, import_game, overflow
 
-OUT = Path(".supergoal/sct-verification-ultra-2026-11-27/evidence/phase-4")
+OUT = Path("test-results/design")
 PANELS = {"import": "Імпорт", "games": "Мої партії", "review": "Мої партії",
           "fen": "Аналіз FEN", "puzzles": "Вправи", "trainer": "Прогрес учнів", "help": "Довідка"}
 

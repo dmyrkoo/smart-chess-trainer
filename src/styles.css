@@ -187,9 +187,6 @@ body:has(.modal-backdrop) {
   color: #3e5743;
 }
 
-.nav-arrow {
-  margin-left: auto;
-}
 
 .sidebar-bottom {
   margin-top: auto;
@@ -286,20 +283,7 @@ main {
   padding-top: 9px;
 }
 
-.quiet-badge {
-  font-size: 11px;
-  color: #565e52;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
-.quiet-badge i {
-  width: 5px;
-  height: 5px;
-  background: #7b9471;
-  border-radius: 50%;
-}
 
 .icon-button {
   width: 32px;
@@ -1613,9 +1597,6 @@ main {
     height: 20px;
   }
 
-  .nav-arrow {
-    display: none;
-  }
 
   .sidebar-bottom>.nav-item {
     font-size: 0;
@@ -1789,9 +1770,6 @@ main {
     gap: 9px;
   }
 
-  .quiet-badge {
-    font-size: 9px;
-  }
 
   .game-layout {
     grid-template-columns: 1fr;
@@ -3792,3 +3770,668 @@ body {
   pointer-events: none;
   z-index: 5;
 }
+
+/* Player mistakes dashboard (spec §6.13) */
+.mstat-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7f6ef;
+  padding: 14px 16px;
+  margin: 4px 0 18px;
+  min-width: 0;
+}
+
+.mstat-card h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.mstat-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.mstat-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mstat-tile {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.mstat-num {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mstat-tile-blunder { background: #f7e3dd; color: #a2402f; }
+.mstat-tile-mistake { background: #f6ecd3; color: #775917; }
+.mstat-tile-inaccuracy { background: #f4ecc9; color: #775917; }
+
+.mstat-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.mstat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  table-layout: auto;
+}
+
+.mstat-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 6px;
+  color: var(--ink);
+}
+
+.mstat-table th,
+.mstat-table td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.mstat-table thead th {
+  border-top: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.mstat-table tbody th {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.mstat-eco {
+  font-family: ui-monospace, monospace;
+  color: var(--green);
+}
+
+.mstat-bar-cell {
+  width: 40%;
+}
+
+.mstat-bar {
+  display: flex;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+  max-width: 100%;
+}
+
+.mstat-seg { display: block; height: 100%; }
+.mstat-blunder { background: #a2402f; }
+.mstat-mistake { background: #c58a1d; }
+.mstat-inaccuracy { background: #d9c46a; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Opening tree (own games + chessdb.cn) ───────────────────── */
+.otree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 16px;
+}
+
+.otree-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.otree-seg button {
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.otree-seg button[aria-pressed='true'] {
+  background: var(--green);
+  color: #fff;
+}
+
+.otree-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: 22px;
+  align-items: start;
+}
+
+.otree-board {
+  min-width: 0;
+  max-width: 560px;
+}
+
+.otree-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.otree-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  font-size: 13px;
+  min-height: 24px;
+}
+
+.otree-ply {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.otree-ply:hover,
+.otree-ply:focus-visible { background: var(--line); }
+
+.otree-eco {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.otree-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f6ecd3;
+  color: #5e4613;
+  font-size: 13px;
+}
+
+.otree-table .otree-move,
+.otree-novelties .otree-move {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--green);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.otree-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.otree-bar {
+  display: inline-flex;
+  width: 64px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.otree-win { background: #6f9a72; }
+.otree-draw { background: #c9c7b8; }
+.otree-loss { background: #c06a58; }
+.otree-bad { color: #a2402f; font-weight: 600; }
+
+.otree-muted,
+.otree-legend {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.otree-legend { margin: -6px 0 0; }
+
+@media (max-width: 980px) {
+  .otree-layout { grid-template-columns: minmax(0, 1fr); }
+  .otree-board { max-width: 100%; }
+}
+
+.otree-table th,
+.otree-table td { vertical-align: middle; }
+
+.otree-table .otree-move { text-align: left; }
+
+@media (max-width: 480px) {
+  .otree-table { font-size: 12.5px; }
+  .otree-table th,
+  .otree-table td { padding: 2px 3px; }
+  .otree-bar { display: none; }
+}
+
+/* ── Lichess import, opponent scouting, repertoire ───────────── */
+.lichess-import {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.lichess-import h3 { margin: 0 0 4px; font-size: 15px; }
+
+.lichess-import-row,
+.otree-scout-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 10px;
+}
+
+.otree-scout-form { margin: 0 0 16px; }
+
+.lichess-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.lichess-field-narrow { flex: 0 0 90px; }
+
+.lichess-msg {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--green);
+}
+
+.lichess-msg-error { color: #a2402f; }
+
+.otree-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 8px;
+  padding: 4px 6px;
+  color: var(--green);
+  cursor: pointer;
+}
+
+.otree-add:hover,
+.otree-add:focus-visible { background: var(--line); }
+
+.otree-rep-mark {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.otree-rep {
+  margin: 0;
+  font-size: 13px;
+}
+
+.rep-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 4px 0 18px;
+}
+
+.rep-due { margin: 0; font-size: 14px; }
+
+.rep-drill { margin-bottom: 18px; }
+
+.rep-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rep-prompt { margin: 0; font-weight: 600; }
+
+.rep-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+.rep-ok { background: #e3eee0; color: #2f5233; }
+.rep-bad { background: #f7e3dd; color: #8a3526; }
+
+.rep-table { margin-top: 14px; }
+
+.rep-table { table-layout: fixed; }
+.rep-table thead th:nth-child(1) { width: 58%; }
+.rep-table thead th:nth-child(2) { width: 30%; }
+.rep-table thead th:nth-child(3) { width: 12%; }
+.rep-table th, .rep-table td { vertical-align: middle; overflow-wrap: anywhere; }
+
+/* 6–8 nav items (trainer/admin) no longer fit a phone row at 44px targets:
+   the icon row scrolls inside itself instead of widening the page. */
+@media (max-width: 760px) {
+  .sidebar { gap: 6px; min-width: 0; }
+  .sidebar nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: safe center;
+  }
+  .sidebar nav::-webkit-scrollbar { display: none; }
+  .sidebar nav .nav-item { flex: 0 0 auto; }
+}
+
+/* ── Recommendations ("what to train next") ─────────────────── */
+.mstat-recs {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.mstat-recs h4 { margin: 0 0 8px; font-size: 14px; }
+
+.mstat-rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.mstat-rec {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.mstat-rec p { margin: 0; color: var(--muted); }
+
+.mstat-studies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lichess-source { margin-top: 10px; }
+
+.mstat-clock {
+  margin: -4px 0 12px;
+  font-size: 13px;
+}
+
+/* Tables keep their own height instead of stretching to the taller neighbour. */
+.mstat-tables { align-items: start; }
+
+/* ── "Для вас": content-based recommender ─────────────────── */
+.foryou-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.foryou-sub { margin: 0 0 8px; font-size: 13.5px; }
+
+.foryou-profile,
+.foryou-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.foryou-profile li {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3em;
+  gap: 8px;
+  align-items: center;
+}
+
+.foryou-dim { overflow-wrap: anywhere; }
+
+.foryou-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.foryou-bar > span { display: block; height: 100%; background: var(--green); }
+
+.foryou-w { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.foryou-items li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.foryou-item-head { display: flex; justify-content: space-between; gap: 8px; }
+
+.foryou-score { font-variant-numeric: tabular-nums; color: var(--green); font-weight: 600; }
+
+.foryou-items + .mstat-studies { margin-top: 10px; }
+
+.foryou-metrics {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.foryou-card .otree-legend { margin: 8px 0 0; }
+
+/* ── Masters explorer and novelties ───────────────────────── */
+.otree-masters { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+.otree-wdb {
+  display: inline-flex;
+  width: 90px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.otree-wdb-w { background: #ecebe2; border-right: 1px solid #c9c7b8; }
+.otree-wdb-d { background: #b5b3a4; }
+.otree-wdb-b { background: #4c5247; }
+
+.otree-novelties ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.otree-novelties li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.otree-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f6ecd3;
+  color: #5e4613;
+}
+
+.otree-badge-new { background: #e3eee0; color: #2f5233; }
+
+.otree-novelties .otree-legend { margin: 8px 0 0; }
+
+.trainer-notices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.trainer-details { margin-bottom: 12px; }
+.trainer-details:not([open]):has(.pending-trainers) summary::after {
+  content: ' · Є запит';
+  color: #385831;
+}
+.trainer-details summary {
+  cursor: pointer;
+  color: var(--ink);
+  padding: 10px 0;
+  font-weight: 600;
+}
+
+.review-position { min-width: 0; }
+.mobile-position-label, .return-position, .assign-due-label { display: none; }
+
+@media (max-width: 1080px) {
+  .mobile-position-label { display: block; margin-bottom: 8px; }
+  .return-position { display: inline-flex; grid-column: 2 / -1; }
+}
+
+@media (max-width: 400px) {
+  .sidebar { height: auto; padding-block: 6px; }
+  .sidebar nav { flex-wrap: wrap; justify-content: center; }
+}
+
+/* ── Trainer assignments ─────────────────────────────────── */
+.assign-box {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.assign-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.assign-form .foryou-sub { flex-basis: 100%; margin: 0; }
+.assign-note { flex: 2 1 220px; max-width: none; }
+.assign-hint { flex-basis: 100%; margin: 0; font-size: 12.5px; }
+
+.assign-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.assign-progress .foryou-bar { width: 80px; }
+
+@media (max-width: 540px) {
+  .assign-table, .assign-table caption, .assign-table tbody { display: block; }
+  .assign-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .assign-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    padding-block: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .assign-table tbody :is(th, td) { border: 0; padding: 4px 0; }
+  .assign-table tbody :is(th, td:nth-child(2)) { grid-column: 1 / -1; }
+  .assign-table .assign-progress { display: flex; }
+  .assign-table .foryou-bar { flex: 1; min-width: 0; }
+  .assign-table .assign-due-label { display: inline; }
+}
+
+.assign-status {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: #f6ecd3;
+  color: #5e4613;
+}
+
+.assign-done { background: #e3eee0; color: #2f5233; }
+.assign-overdue { background: #f7e3dd; color: #8a3526; }
+
+.assign-mine { margin: 0 0 16px; }
+.assign-mine h3 { margin: 0 0 8px; font-size: 15px; }
+
+.assign-mine ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.assign-mine li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.assign-note-text { margin: 2px 0 0; font-size: 12.5px; }
+
+/* Student consent for trainer links (A1-01) */
+.my-trainers ul + ul { margin-top: 10px; }
+.my-trainers-id { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.my-trainers-id code { font-size: 12px; word-break: break-all; }
+.my-trainers-actions { display: inline-flex; gap: 6px; }
+.my-trainers .alert { margin: 0 0 10px; }

@@ -24,6 +24,9 @@ export interface SqliteD1ExecResult {
     duration: number
 }
 
+/** Cloudflare D1 limit on bound parameters per statement. */
+export const D1_MAX_BOUND_PARAMETERS = 100
+
 class SqliteD1Statement {
     db: DatabaseSync
     sql: string
@@ -36,6 +39,11 @@ class SqliteD1Statement {
     }
 
     bind(...values: unknown[]): SqliteD1Statement {
+        // Real D1 rejects more than 100 bound parameters per query; mirror it so
+        // tests catch `IN (?, ?, …)` lists that grow with the data.
+        if (values.length > D1_MAX_BOUND_PARAMETERS) {
+            throw new Error(`D1_ERROR: too many SQL variables (${values.length} > ${D1_MAX_BOUND_PARAMETERS}): SQLITE_ERROR`)
+        }
         return new SqliteD1Statement(this.db, this.sql, values)
     }
 

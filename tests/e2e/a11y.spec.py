@@ -2,7 +2,7 @@
 from pathlib import Path
 import json, re
 from playwright.sync_api import sync_playwright, expect
-from _helpers import BASE, demo_session, import_game
+from _helpers import BASE, accept_trainer_requests, demo_session, import_game
 from runpy import run_path
 BOOK = run_path(str(Path(__file__).with_name("puzzle.spec.py")))["BOOK"]
 
@@ -19,7 +19,8 @@ def run():
     with sync_playwright() as p:
         browser=p.chromium.launch()
         page=browser.new_page(reduced_motion="reduce")
-        student=demo_session(browser.new_context(),"player")
+        student_ctx=browser.new_context()
+        student=demo_session(student_ctx,"player")
         demo_session(page.context,"trainer")
         import_game(page.context,"1. d4 d5 2. c4 e6")
         response=page.context.request.post(BASE+"/api/puzzles/import-book",data={"pgn":BOOK},headers={"Origin":BASE})
@@ -58,16 +59,20 @@ def run():
         activate(page,page.locator('[aria-label^="a8"]').first)
         expect(page.get_by_text("Блискуче!")).to_be_visible()
         activate(page,button("Прогрес учнів"))
-        entry=page.get_by_placeholder("Введіть UUID учня...")
+        entry=page.get_by_placeholder("Введіть ідентифікатор учня…")
         entry.focus()
         page.keyboard.insert_text(student["id"])
         activate(page,button("Додати учня"))
+        expect(page.get_by_text("Очікує підтвердження учня")).to_be_visible()
+        assert accept_trainer_requests(student_ctx)==1
+        activate(page,button("Вправи"))
+        activate(page,button("Прогрес учнів"))
         activate(page,page.locator(".student-info").first)
         expect(page.get_by_role("heading",name=re.compile("Аналітика учня"))).to_be_visible()
         activate(page,button("30 днів"))
         page.on("dialog",lambda d:d.accept())
-        activate(page,button("Відв'язати"))
-        expect(page.get_by_text("Зв'язок з учнем завершено.")).to_be_visible()
+        activate(page,button("Відв’язати"))
+        expect(page.get_by_text("Зв’язок з учнем завершено.")).to_be_visible()
         activate(page,button("Імпорт"))
         text=page.locator("textarea").first
         text.focus()

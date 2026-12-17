@@ -1,3 +1,4 @@
+import { formatUkNumber, formatUkPercent, pluralUk } from '../lib/format-uk'
 import { useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { Chess, type Square } from 'chess.js'
 import {
@@ -21,6 +22,7 @@ import {
   Check,
   ExternalLink,
   Clock,
+  Download,
 } from 'lucide-react'
 import { Board } from '../Board'
 import { EvalBar } from './EvalBar'
@@ -33,7 +35,43 @@ import type { EvalResult } from '../../shared/eval-adapter'
 import { analyseLocally, useLocalEngineSetting, LOCAL_ENGINE_FALLBACK_MESSAGE } from '../lib/stockfish-engine'
 import { LocalEngineToggle } from './LocalEngineToggle'
 
+const CATEGORY_LABEL: Record<MoveCategory, string> = {
+  blunder: 'Зівок',
+  mistake: 'Помилка',
+  inaccuracy: 'Неточність',
+  good: 'Добрий хід',
+  excellent: 'Найкращий',
+  book: 'Теорія',
+}
+
+// Pawn units with a decimal comma and an explicit plus sign.
+function formatPawns(cp: number, digits: 1 | 2): string {
+  return `${cp > 0 ? '+' : ''}${formatUkNumber(cp / 100, digits)}`
+}
+
+function positionScore(cp: number, digits: 1 | 2): string {
+  if (Math.abs(cp) < 9000) return formatPawns(cp, digits)
+  const side = cp > 0 ? 'білі' : 'чорні'
+  const distance = Math.round((10000 - Math.abs(cp)) / 100)
+  return distance > 0
+    ? `${side} ставлять мат в ${pluralUk(distance, ['хід', 'ходи', 'ходів'])}`
+    : `мат, виграли ${side}`
+}
+
+// Show an engine UCI move in SAN for the given position; falls back to UCI.
+function uciToSan(fen: string | undefined, uci: string | null | undefined): string {
+  if (!uci) return '—'
+  if (!fen) return uci
+  try {
+    const board = new Chess(fen.split(' ').length < 6 ? `${fen} 0 1` : fen)
+    return board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san
+  } catch {
+    return uci
+  }
+}
+
 export interface GameReviewPanelProps {
+  beforeHalfMove?: number
   game: GameSummary
   onBack: () => void
   onSolvePuzzles?: () => void
@@ -52,8 +90,15 @@ interface ReviewMove {
   explanation?: string | null
 }
 
-export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPanelProps) {
+function bestMoveForPosition(fen: string, nextMove?: ReviewMove): string | null {
+  if (!nextMove?.fen_before || !nextMove.best_move) return null
+  const positionKey = (value: string) => value.split(' ', 4).join(' ')
+  return positionKey(fen) === positionKey(nextMove.fen_before) ? nextMove.best_move : null
+}
+
+export function GameReviewPanel({ game, beforeHalfMove, onBack, onSolvePuzzles }: GameReviewPanelProps) {
   const [moves, setMoves] = useState<ReviewMove[]>([])
+  const position = useRef<HTMLDivElement>(null)
   const [currentIndex, setCurrentIndex] = useState<number | null>(null)
   const [autoplay, setAutoplay] = useState(false)
   const [showBestMove, setShowBestMove] = useState(true)
@@ -74,17 +119,27 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
       const data = (await res.json()) as ReviewMove[] & { error?: string }
       if (!res.ok) throw new Error(data.error || 'Не вдалося завантажити ходи.')
       setMoves(Array.isArray(data) ? data : [])
-      // Keep the move the user is reviewing when a background poll refreshes
-      // the list; only the first load should jump to the start.
+      // Apply the puzzle target once. Index -1 denotes the starting position.
       setCurrentIndex((prev) => {
-        if (prev === null) return Array.isArray(data) && data.length > 0 ? 0 : null
+        if (!Array.isArray(data) || !data.length) return null
+        if (prev === null) {
+          const index = data.findIndex((move) => move.half_move === beforeHalfMove)
+          return index < 0 ? 0 : index - 1
+        }
         return Math.min(prev, data.length - 1)
       })
       setMovesError('')
     } catch (err) {
       setMovesError((err as Error).message)
     }
-  }, [game.id])
+  }, [game.id, beforeHalfMove])
+
+  const hasMoves = moves.length > 0
+  useLayoutEffect(() => {
+    if (beforeHalfMove == null || !hasMoves) return
+    position.current?.focus({ preventScroll: true })
+    position.current?.scrollIntoView({ block: 'center' })
+  }, [beforeHalfMove, hasMoves])
 
   // Fetch moves and poll analysis status until complete/failed (QR-01).
   useEffect(() => {
@@ -99,12 +154,10 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
         const data = (await res.json()) as GameAnalysisStatus & { error?: string }
         if (!active) return
         if (!res.ok) throw new Error(data.error || 'Не вдалося отримати статус аналізу.')
+        if (data.status === 'complete') await loadMoves()
+        if (!active) return
         setAnalysisStatus(data)
-        if (data.status === 'complete') {
-          await loadMoves()
-          return
-        }
-        if (data.status === 'failed') return
+        if (data.status === 'complete' || data.status === 'failed') return
         timer = window.setTimeout(poll, 1000)
       } catch {
         if (active) timer = window.setTimeout(poll, 2000)
@@ -149,11 +202,12 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
         // Fall back to the standard initial position on a malformed FEN.
       }
     }
-    if (!moves || moves.length === 0 || currentIndex === null) {
+    if (moves.length === 0 || currentIndex === null || currentIndex < 0) {
+      const currentFen = replay.fen()
       return {
-        currentFen: replay.fen(),
-        currentScoreCp: 0,
-        currentBestMove: null,
+        currentFen,
+        currentScoreCp: null,
+        currentBestMove: bestMoveForPosition(currentFen, moves[0]),
       }
     }
 
@@ -174,11 +228,12 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
       }
     }
 
-    const cur = moves[safeIndex]
+    const currentFen = replay.fen()
     return {
-      currentFen: replay.fen(),
-      currentScoreCp: cur.eval_cp ?? 0,
-      currentBestMove: cur.best_move ?? null,
+      currentFen,
+      currentScoreCp: moves[safeIndex].eval_cp ?? null,
+      // The next row has the recommendation for the board after this move.
+      currentBestMove: bestMoveForPosition(currentFen, moves[safeIndex + 1]),
     }
   }, [moves, currentIndex])
 
@@ -213,8 +268,9 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
     }
   }, [localEngine, currentFen])
 
-  const localForCurrent = localEval && localEval.fen === currentFen ? localEval : null
-  const shownScoreCp = localForCurrent ? localForCurrent.score_cp : currentScoreCp
+  const localForCurrent = localEngine && localEval?.fen === currentFen ? localEval : null
+  const serverScore = analysisStatus?.status === 'complete' ? currentScoreCp : null
+  const shownScoreCp = localForCurrent ? localForCurrent.score_cp : serverScore
   const shownBestMove = localForCurrent ? localForCurrent.best_move : currentBestMove
 
   // Navigation handlers. The window keydown listener is re-bound in an effect
@@ -343,6 +399,13 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
 
   const currentMove = currentIndex !== null ? moves[currentIndex] : null
 
+  const bestBefore = uciToSan(currentMove?.fen_before, currentMove?.best_move)
+  const explanation = currentMove?.explanation && bestBefore.endsWith('#') && !currentMove.san.endsWith('#')
+    ? `Пропущено мат в 1 хід — ${bestBefore}.`
+    : currentMove?.explanation && currentMove.best_move && serverScore !== null && Math.abs(serverScore) >= 9000
+      ? `Краще було зіграти ${bestBefore}.`
+      : currentMove?.explanation
+
   // Group moves into full-move rows by half-move number. A SetUp game may
   // begin on Black's move, so a row can have only the black cell filled.
   const moveRows = useMemo(() => {
@@ -378,10 +441,10 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             </span>
           )}
           <span className="stat-pill blunder">
-            <Flame className="w-3.5 h-3.5 mr-1" /> {game.blunders} зівків
+            <Flame className="w-3.5 h-3.5 mr-1" /> {pluralUk(game.blunders, ['зівок', 'зівки', 'зівків'])}
           </span>
           <span className="stat-pill mistake">
-            <AlertTriangle className="w-3.5 h-3.5 mr-1" /> {game.mistakes} помилок
+            <AlertTriangle className="w-3.5 h-3.5 mr-1" /> {pluralUk(game.mistakes, ['помилка', 'помилки', 'помилок'])}
           </span>
           {game.puzzle_count > 0 && onSolvePuzzles && (
             <button
@@ -408,7 +471,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
           <span>
             Аналізуємо партію… {analysisStatus.positions_evaluated}/{analysisStatus.positions_total} позицій
             {analysisStatus.positions_total > 0 &&
-              ` (${Math.round((analysisStatus.positions_evaluated / analysisStatus.positions_total) * 100)}%)`}
+              ` (${formatUkPercent((analysisStatus.positions_evaluated / analysisStatus.positions_total) * 100, 0)})`}
           </span>
         </div>
       )}
@@ -437,21 +500,27 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
 
       <div className="review-main-area">
         {/* Board with EvalBar beside it */}
-        <div className="board-and-eval-wrapper">
-          <EvalBar
-            scoreCp={shownScoreCp}
-            orientation={boardOrientation}
-          />
-          <Board
-            fen={currentFen}
-            pgn=""
-            orientation={boardOrientation}
-            turn={currentFen.split(' ')[1] === 'w' ? 'w' : 'b'}
-            enabled={false}
-            bestMove={shownBestMove}
-            showBestMove={showBestMove}
-            onMove={() => { }}
-          />
+        <div ref={position} tabIndex={-1} className="review-position">
+          {currentIndex === -1 && <strong>Початкова позиція</strong>}
+          {currentMove && <strong className="mobile-position-label">
+            {Math.ceil(currentMove.half_move / 2)}{currentMove.half_move % 2 ? '.' : '…'} {currentMove.san}
+          </strong>}
+          <div className="board-and-eval-wrapper">
+            <EvalBar
+              scoreCp={shownScoreCp}
+              orientation={boardOrientation}
+            />
+            <Board
+              fen={currentFen}
+              pgn=""
+              orientation={boardOrientation}
+              turn={currentFen.split(' ')[1] === 'w' ? 'w' : 'b'}
+              enabled={false}
+              bestMove={shownBestMove}
+              showBestMove={showBestMove}
+              onMove={() => { }}
+            />
+          </div>
         </div>
 
         {/* Right sidebar: moves list and controls */}
@@ -464,7 +533,7 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
               title="На початок (ArrowUp)"
               aria-label="На початок"
               onClick={goFirst}
-              disabled={currentIndex === 0}
+              disabled={currentIndex === 0 || currentIndex === -1}
             >
               <ChevronFirst className="w-5 h-5" />
             </button>
@@ -474,15 +543,15 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
               title="Попередній хід (ArrowLeft)"
               aria-label="Попередній хід"
               onClick={goPrev}
-              disabled={currentIndex === 0}
+              disabled={currentIndex === 0 || currentIndex === -1}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
             <button
               type="button"
               className={`btn-icon ${autoplay ? 'active' : ''}`}
-              title="Автоплей (Space)"
-              aria-label={autoplay ? 'Зупинити' : 'Автоплей'}
+              title="Автовідтворення (пробіл)"
+              aria-label={autoplay ? 'Зупинити' : 'Автовідтворення'}
               onClick={toggleAutoplay}
             >
               {autoplay ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
@@ -561,6 +630,15 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
             >
               <ExternalLink className="w-5 h-5" />
             </a>
+            <a
+              className="btn-icon"
+              title="Експорт PGN з анотаціями"
+              aria-label="Експорт PGN з анотаціями"
+              href={`/api/games/${game.id}/export`}
+              download
+            >
+              <Download className="w-5 h-5" />
+            </a>
           </div>
 
           <LocalEngineToggle enabled={localEngine} onChange={setLocalEngine} />
@@ -570,11 +648,9 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
                 ? localNotice
                 : localPending || !localForCurrent
                   ? 'Stockfish (локально) аналізує позицію…'
-                  : `Stockfish (локально), глибина ${localForCurrent.depth}: ${
-                      Math.abs(localForCurrent.score_cp) >= 9000
-                        ? localForCurrent.score_cp > 0 ? 'мат білим' : 'мат чорним'
-                        : `${localForCurrent.score_cp > 0 ? '+' : ''}${(localForCurrent.score_cp / 100).toFixed(2)}`
-                    }, кращий хід ${localForCurrent.best_move ?? '—'}`}
+                  : `Після ходу — Stockfish (локально), глибина ${localForCurrent.depth}: ${
+                      positionScore(localForCurrent.score_cp, 2)
+                    }, кращий хід ${uciToSan(currentFen, localForCurrent.best_move)}`}
             </p>
           )}
 
@@ -588,21 +664,25 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
                 </span>
                 {currentMove.category && (
                   <span className={`badge badge-${currentMove.category}`}>
-                    {currentMove.category}
+                    {CATEGORY_LABEL[currentMove.category]}
                   </span>
                 )}
               </div>
               <div className="current-move-details">
-                <span>Оцінка: <strong>{((currentMove.eval_cp ?? 0) / 100).toFixed(1)}</strong></span>
-                {currentMove.eval_loss !== undefined && currentMove.eval_loss > 0 && (
-                  <span className="text-red-400">Втрата: -{(currentMove.eval_loss / 100).toFixed(1)}</span>
+                <strong>{currentMove.san.endsWith('#') ? 'Мат' : currentFen.split(' ')[1] === 'w' ? 'Хід білих' : 'Хід чорних'}</strong>
+                <span>Оцінка сервера після ходу: <strong>{serverScore !== null
+                  ? positionScore(serverScore, 1)
+                  : analysisStatus?.status === 'failed' || analysisStatus?.status === 'complete' ? 'недоступна' : 'очікуємо…'}</strong></span>
+                {showBestMove && shownBestMove && (
+                  <span>Стрілка — продовження: {uciToSan(currentFen, shownBestMove)}</span>
                 )}
-                {currentMove.best_move && showBestMove && (
-                  <span className="text-emerald-400">Кращий: {currentMove.best_move}</span>
+                {/* For errors the explanation below already states the loss and the better move. */}
+                {currentMove.best_move && showBestMove && !currentMove.explanation && (
+                  <span className="text-emerald-400">Кращий до ходу: {bestBefore}</span>
                 )}
               </div>
-              {currentMove.explanation && (
-                <p className="text-sm text-muted-foreground mt-2">{currentMove.explanation}</p>
+              {explanation && (
+                <p className="text-sm text-muted-foreground mt-2">{explanation}</p>
               )}
             </div>
           )}
@@ -640,6 +720,15 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
                     ) : (
                       <span className="move-cell empty" />
                     )}
+                    {(isWhiteActive || isBlackActive) && (
+                      <button type="button" className="btn btn-secondary btn-sm return-position" onClick={() => {
+                        setAutoplay(false)
+                        position.current?.focus({ preventScroll: true })
+                        position.current?.scrollIntoView({ block: 'center' })
+                      }}>
+                        До позиції
+                      </button>
+                    )}
                   </div>
                 )
               })}
@@ -649,11 +738,13 @@ export function GameReviewPanel({ game, onBack, onSolvePuzzles }: GameReviewPane
       </div>
 
       {/* Bottom Eval chart */}
-      <EvalChart
-        moves={chartPoints}
-        currentIndex={currentIndex}
-        onSelectMove={(idx) => setCurrentIndex(idx)}
-      />
+      {analysisStatus?.status === 'complete' && (
+        <EvalChart
+          moves={chartPoints}
+          currentIndex={currentIndex}
+          onSelectMove={(idx) => setCurrentIndex(idx)}
+        />
+      )}
     </div>
   )
 }

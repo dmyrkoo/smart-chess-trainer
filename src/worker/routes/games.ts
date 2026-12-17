@@ -9,7 +9,7 @@ import {
   zobristHash,
   batchAll,
 } from '../types.ts'
-import { evaluatePosition, evaluatePositionAsync } from '../../shared/eval-adapter.ts'
+import { evaluatePosition, evaluatePositionAsync, LICHESS_RETRIES } from '../../shared/eval-adapter.ts'
 import { createEngineForRequest } from '../engine/index.ts'
 import {
   drainGame,
@@ -25,6 +25,11 @@ import {
 import { classifyMove, explainMoveMistake } from '../../shared/classifier.ts'
 import { generatePuzzleCandidate } from '../../shared/puzzle-generator.ts'
 import { splitMultiPgn } from '../../shared/pgn-parser.ts'
+import { buildAnnotatedPgn } from '../../shared/pgn-export.ts'
+import { zobrist64 } from '../../shared/zobrist.ts'
+import { errorThemes, mainTheme } from '../../shared/tactics.ts'
+import { clocksFromGame, ecoFromPgn, timeControlBaseMs } from '../../shared/pgn-meta.ts'
+import { aggregateMistakes, type MistakeRow, type OpeningMoveRow } from '../../shared/mistake-stats.ts'
 import type {
   GameSummary,
   GameStatus,
@@ -68,18 +73,15 @@ export async function runAnalysis(
 
     if (!moves || moves.length === 0) throw new Error('game has no moves')
 
-    const posIdSet = new Set<string>()
-    for (const m of moves) {
-      posIdSet.add(m.position_before_id)
-      posIdSet.add(m.position_after_id)
-    }
-
-    const posIds = Array.from(posIdSet)
-    const placeholders = posIds.map(() => '?').join(',')
+    // Join by game instead of binding every position id: D1 allows at most 100
+    // bound parameters, and a 51+ move game has more than 100 positions.
     const { results: positions } = await db.prepare(
-      `SELECT position_id, fen_norm, status, eval_cp, best_move FROM position_eval WHERE position_id IN (${placeholders})`,
+      `SELECT DISTINCT pe.position_id, pe.fen_norm, pe.status, pe.eval_cp, pe.best_move
+       FROM game_move gm
+       JOIN position_eval pe ON pe.position_id IN (gm.position_before_id, gm.position_after_id)
+       WHERE gm.game_id = ?`,
     )
-      .bind(...posIds)
+      .bind(gameId)
       .all<{
         position_id: string
         fen_norm: string
@@ -89,6 +91,7 @@ export async function runAnalysis(
       }>()
 
     const posMap = new Map<string, { eval_cp: number; best_move: string | null }>()
+    const fenById = new Map((positions || []).map((p) => [p.position_id, p.fen_norm]))
     const now = Date.now()
 
     // Cache-first: collect positions that still need evaluation.
@@ -114,7 +117,7 @@ export async function runAnalysis(
           ? evaluatePosition(p.fen_norm, 1)
           : evalMode === 'wasm'
             ? await evaluatePositionAsync(p.fen_norm, 2, { mode: 'wasm', engine })
-            : await evaluatePositionAsync(p.fen_norm, 2, { timeoutMs: 800, retries: 1, stockfishUrl })
+            : await evaluatePositionAsync(p.fen_norm, 2, { timeoutMs: 800, retries: LICHESS_RETRIES, stockfishUrl })
       posMap.set(p.position_id, { eval_cp: evalRes.score_cp, best_move: evalRes.best_move })
       return db.prepare(
         'UPDATE position_eval SET eval_cp = ?, best_move = ?, depth = ?, source = ?, status = ?, evaluated_at = ? WHERE position_id = ?',
@@ -146,13 +149,17 @@ export async function runAnalysis(
         bestMoveBefore: before.best_move,
       })
 
+      // Errors get their tactical themes: what the best move had, what the reply exploits.
+      const themes = errorThemes(classification.category, m.uci, fenById.get(m.position_before_id), before.best_move, fenById.get(m.position_after_id), after.best_move)
+
       const classId = crypto.randomUUID()
       classStmts.push(
         db.prepare(
-          `INSERT INTO move_classification (id, game_move_id, category, eval_loss, created_at)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(game_move_id) DO UPDATE SET category = excluded.category, eval_loss = excluded.eval_loss`,
-        ).bind(classId, m.id, classification.category, classification.evalLoss, now),
+          `INSERT INTO move_classification (id, game_move_id, category, eval_loss, created_at, missed_theme, allowed_theme)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(game_move_id) DO UPDATE SET category = excluded.category, eval_loss = excluded.eval_loss,
+             missed_theme = excluded.missed_theme, allowed_theme = excluded.allowed_theme`,
+        ).bind(classId, m.id, classification.category, classification.evalLoss, now, themes.missed, themes.allowed),
       )
     }
 
@@ -209,13 +216,16 @@ export async function analyzeGame(
   }
 }
 
-function scheduleAnalysis(c: { executionCtx: { waitUntil(promise: Promise<unknown>): void } }, run: Promise<unknown>) {
+export function scheduleAnalysis(c: { executionCtx: { waitUntil(promise: Promise<unknown>): void } }, run: Promise<unknown>) {
   try {
     c.executionCtx.waitUntil(run)
   } catch {
     void run
   }
 }
+
+/** Upper bound on unique-solution checks per analysed game. */
+export const MAX_PUZZLE_CANDIDATES = 12
 
 export async function generatePuzzlesForGame(db: D1Database, gameId: string): Promise<number> {
   const { results: mistakes } = await db.prepare(`
@@ -244,7 +254,13 @@ export async function generatePuzzlesForGame(db: D1Database, gameId: string): Pr
   const puzzleStmts: D1PreparedStatement[] = []
   const now = Date.now()
 
-  for (const m of mistakes) {
+  // The unique-solution check is CPU work (one shallow search per legal move):
+  // check the biggest errors first, cap them per game and yield between
+  // candidates so a single isolate keeps serving other requests (QR-01).
+  const candidates = [...mistakes].sort((a, b) => b.eval_loss - a.eval_loss).slice(0, MAX_PUZZLE_CANDIDATES)
+  for (const m of candidates) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => setTimeout(resolve, 0))
     const candidate = generatePuzzleCandidate(
       m.classification_id,
       m.fen_before,
@@ -256,8 +272,8 @@ export async function generatePuzzlesForGame(db: D1Database, gameId: string): Pr
     const puzzleId = crypto.randomUUID()
     puzzleStmts.push(
       db.prepare(`
-        INSERT INTO puzzle (id, classification_id, fen, correct_move, difficulty, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO puzzle (id, classification_id, fen, correct_move, difficulty, created_at, theme)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(classification_id) DO NOTHING
       `).bind(
         puzzleId,
@@ -266,6 +282,7 @@ export async function generatePuzzlesForGame(db: D1Database, gameId: string): Pr
         candidate.correct_move,
         candidate.difficulty,
         now,
+        mainTheme(candidate.fen, candidate.correct_move),
       ),
     )
   }
@@ -278,7 +295,22 @@ export async function generatePuzzlesForGame(db: D1Database, gameId: string): Pr
 
 // Internal helper: create the game, moves, and positions. Analysis is scheduled
 // separately by the route via waitUntil so the HTTP response is not O(n) work.
-async function createGame(
+/** Replaces a stored online game's PGN with a copy that has clocks, and fills the move clocks. */
+async function enrichWithClocks(db: D1Database, gameId: string, pgn: string, pgnHash: string, chess: Chess) {
+  const clocks = clocksFromGame(chess)
+  const { results: moves } = await db.prepare('SELECT id FROM game_move WHERE game_id = ? ORDER BY half_move')
+    .bind(gameId)
+    .all<{ id: string }>()
+  if (!moves || moves.length !== clocks.length) return // different move list: leave the stored game alone
+  const update = db.prepare('UPDATE game_move SET clock_ms = ? WHERE id = ?')
+  await batchAll(db, [
+    db.prepare('UPDATE game SET pgn = ?, pgn_hash = ?, eco = COALESCE(?, eco), time_base_ms = COALESCE(?, time_base_ms), meta_parsed = 1 WHERE id = ?')
+      .bind(pgn, pgnHash, ecoFromPgn(pgn), timeControlBaseMs(pgn), gameId),
+    ...moves.map((m, i) => update.bind(clocks[i] ?? null, m.id)),
+  ])
+}
+
+export async function createGame(
   db: D1Database,
   playerId: string,
   pgn: string,
@@ -295,6 +327,8 @@ async function createGame(
   if (moves.length === 0) {
     return { success: false, error: 'no_moves_found' }
   }
+  // Remaining clock after each move ([%clk] comments), for time-trouble stats.
+  const clocks = clocksFromGame(chess)
 
   const pgnHash = await hash(pgn)
   const existing = await db.prepare(
@@ -307,14 +341,28 @@ async function createGame(
     return { success: false, error: 'duplicate_pgn', gameId: existing.id }
   }
 
+  // Online games are the same game even when the PGN text differs (e.g. a later
+  // sync adds clock comments): dedupe them by their game URL as well.
+  const sourceTag = pgn.match(/\[(?:Site|Link)\s+"https:\/\/(?:lichess\.org|www\.chess\.com)\/[^"]+"\]/)?.[0]
+  if (sourceTag) {
+    const sameGame = await db.prepare('SELECT id, pgn FROM game WHERE owner_id = ? AND instr(pgn, ?) > 0 LIMIT 1')
+      .bind(playerId, sourceTag)
+      .first<{ id: string; pgn: string }>()
+    if (sameGame) {
+      // A re-sync that now carries clocks enriches the stored copy in place.
+      if (pgn.includes('[%clk') && !sameGame.pgn.includes('[%clk')) await enrichWithClocks(db, sameGame.id, pgn, pgnHash, chess)
+      return { success: false, error: 'duplicate_pgn', gameId: sameGame.id }
+    }
+  }
+
   const gameId = crypto.randomUUID()
   const now = Date.now()
   const statements: D1PreparedStatement[] = []
 
   statements.push(
     db.prepare(
-      'INSERT INTO game (id, owner_id, pgn, owner_color, status, move_count, pgn_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(gameId, playerId, pgn, ownerColor, 'importing', moves.length, pgnHash, now),
+      'INSERT INTO game (id, owner_id, pgn, owner_color, status, move_count, pgn_hash, created_at, eco, time_base_ms, meta_parsed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+    ).bind(gameId, playerId, pgn, ownerColor, 'importing', moves.length, pgnHash, now, ecoFromPgn(pgn), timeControlBaseMs(pgn)),
   )
 
   const startFen = moves[0].before
@@ -331,8 +379,8 @@ async function createGame(
   const initialPosId = 'pos_' + initialHash.slice(0, 32)
   posStatements.push(
     db.prepare(
-      'INSERT INTO position_eval (position_id, fen_norm, zobrist_hash, status) VALUES (?, ?, ?, ?) ON CONFLICT(fen_norm) DO NOTHING',
-    ).bind(initialPosId, initialFenNorm, zobristHash(initialFenNorm), 'pending'),
+      'INSERT INTO position_eval (position_id, fen_norm, zobrist_hash, zobrist64, status) VALUES (?, ?, ?, ?, ?) ON CONFLICT(fen_norm) DO NOTHING',
+    ).bind(initialPosId, initialFenNorm, zobristHash(initialFenNorm), zobrist64(initialFenNorm), 'pending'),
   )
 
   let prevPosId = initialPosId
@@ -344,16 +392,16 @@ async function createGame(
 
     posStatements.push(
       db.prepare(
-        'INSERT INTO position_eval (position_id, fen_norm, zobrist_hash, status) VALUES (?, ?, ?, ?) ON CONFLICT(fen_norm) DO NOTHING',
-      ).bind(afterPosId, fenAfterNorm, zobristHash(fenAfterNorm), 'pending'),
+        'INSERT INTO position_eval (position_id, fen_norm, zobrist_hash, zobrist64, status) VALUES (?, ?, ?, ?, ?) ON CONFLICT(fen_norm) DO NOTHING',
+      ).bind(afterPosId, fenAfterNorm, zobristHash(fenAfterNorm), zobrist64(fenAfterNorm), 'pending'),
     )
 
     const moveId = crypto.randomUUID()
     const uci = `${m.from}${m.to}${m.promotion || ''}`
     moveStatements.push(
       db.prepare(
-        'INSERT INTO game_move (id, game_id, half_move, san, uci, position_before_id, position_after_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      ).bind(moveId, gameId, firstHalfMove + i, m.san, uci, prevPosId, afterPosId, now),
+        'INSERT INTO game_move (id, game_id, half_move, san, uci, position_before_id, position_after_id, created_at, clock_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ).bind(moveId, gameId, firstHalfMove + i, m.san, uci, prevPosId, afterPosId, now, clocks[i] ?? null),
     )
 
     prevPosId = afterPosId
@@ -397,7 +445,7 @@ gamesRouter.post('/api/games/import', async (c) => {
   try {
     body = await c.req.json()
   } catch {
-    return c.json({ error: 'Невалідний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
+    return c.json({ error: 'Некоректний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
   }
 
   const pgn = body.pgn?.trim()
@@ -416,7 +464,7 @@ gamesRouter.post('/api/games/import', async (c) => {
     if (res.error === 'duplicate_pgn') {
       return c.json({ error: 'Цю партію вже було імпортовано раніше.', field: 'pgn', reason: 'duplicate_pgn', game_id: res.gameId }, 409)
     }
-    return c.json({ error: 'Невалідний формат PGN або немає ходів.', field: 'pgn', reason: res.error }, 400)
+    return c.json({ error: 'Некоректний формат PGN або немає ходів.', field: 'pgn', reason: res.error }, 400)
   }
 
   // QR-01: return immediately; the durable job is drained in the background.
@@ -434,7 +482,7 @@ gamesRouter.post('/api/games/import-batch', async (c) => {
   try {
     body = await c.req.json()
   } catch {
-    return c.json({ error: 'Невалідний JSON у запиті.' }, 400)
+    return c.json({ error: 'Некоректний JSON у запиті.' }, 400)
   }
 
   const pgn = body.pgn?.trim()
@@ -480,8 +528,9 @@ gamesRouter.post('/api/games/import-batch', async (c) => {
 gamesRouter.get('/api/games', async (c) => {
   const player = c.get('player')
   const url = new URL(c.req.url)
-  const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 200)
-  const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0)
+  // Page params are truncated to integers (1.5 -> 1) so SQLite never sees fractions.
+  const limit = Math.min(Math.max(Math.trunc(Number(url.searchParams.get('limit'))) || 50, 1), 200)
+  const offset = Math.max(Math.trunc(Number(url.searchParams.get('offset'))) || 0, 0)
 
   // The games list is what the UI polls while analyses run, so it also rescues
   // this player's orphaned jobs (same rule as the status endpoint).
@@ -577,6 +626,42 @@ gamesRouter.get('/api/games/:id', async (c) => {
   return c.json(summary)
 })
 
+type ReviewMoveRow = {
+  id: string
+  half_move: number
+  san: string
+  uci: string
+  category?: MoveCategory
+  eval_loss?: number
+  eval_cp?: number | null
+  best_move?: string | null
+  fen_before: string
+}
+
+async function loadReviewMoves(db: D1Database, gameId: string): Promise<ReviewMoveRow[]> {
+  const { results } = await db.prepare(`
+    SELECT
+      gm.id,
+      gm.half_move,
+      gm.san,
+      gm.uci,
+      mc.category,
+      mc.eval_loss,
+      pe_after.eval_cp,
+      pe_before.best_move,
+      pe_before.fen_norm AS fen_before
+    FROM game_move gm
+    LEFT JOIN move_classification mc ON mc.game_move_id = gm.id
+    LEFT JOIN position_eval pe_after ON pe_after.position_id = gm.position_after_id
+    LEFT JOIN position_eval pe_before ON pe_before.position_id = gm.position_before_id
+    WHERE gm.game_id = ?
+    ORDER BY gm.half_move ASC
+  `)
+    .bind(gameId)
+    .all<ReviewMoveRow>()
+  return results || []
+}
+
 // GET /api/games/:id/moves
 gamesRouter.get('/api/games/:id/moves', async (c) => {
   const player = c.get('player')
@@ -597,38 +682,9 @@ gamesRouter.get('/api/games/:id/moves', async (c) => {
     return c.json({ error: 'Партію не знайдено.', field: 'id', reason: 'not_found' }, 404)
   }
 
-  const { results } = await c.env.DB.prepare(`
-    SELECT
-      gm.id,
-      gm.half_move,
-      gm.san,
-      gm.uci,
-      mc.category,
-      mc.eval_loss,
-      pe_after.eval_cp,
-      pe_before.best_move,
-      pe_before.fen_norm AS fen_before
-    FROM game_move gm
-    LEFT JOIN move_classification mc ON mc.game_move_id = gm.id
-    LEFT JOIN position_eval pe_after ON pe_after.position_id = gm.position_after_id
-    LEFT JOIN position_eval pe_before ON pe_before.position_id = gm.position_before_id
-    WHERE gm.game_id = ?
-    ORDER BY gm.half_move ASC
-  `)
-    .bind(id)
-    .all<{
-      id: string
-      half_move: number
-      san: string
-      uci: string
-      category?: MoveCategory
-      eval_loss?: number
-      eval_cp?: number | null
-      best_move?: string | null
-      fen_before: string
-    }>()
+  const results = await loadReviewMoves(c.env.DB, id)
 
-  return c.json((results || []).map((m) => ({
+  return c.json(results.map((m) => ({
     ...m,
     explanation: m.category
       ? explainMoveMistake({
@@ -640,6 +696,62 @@ gamesRouter.get('/api/games/:id/moves', async (c) => {
       })
       : null,
   })))
+})
+
+// GET /api/stats/mistakes — the player's own errors by type, game phase and ECO opening.
+gamesRouter.get('/api/stats/mistakes', async (c) => {
+  const player = c.get('player')
+  const db = c.env.DB
+  const { results: games } = await db.prepare('SELECT id, eco FROM game WHERE owner_id = ?')
+    .bind(player.id)
+    .all<{ id: string; eco: string | null }>()
+  const gameIds = (games || []).map((g) => g.id)
+  if (gameIds.length === 0) return c.json(aggregateMistakes([], [], []))
+
+  // Only the player's own moves: odd half-moves are White's.
+  const { results: mistakes } = await db.prepare(`
+    SELECT gm.game_id, gm.half_move, mc.category, pe.fen_norm AS fen_before, gm.clock_ms, g.time_base_ms,
+           mc.missed_theme, mc.allowed_theme
+    FROM game g
+    JOIN game_move gm ON gm.game_id = g.id
+    JOIN move_classification mc ON mc.game_move_id = gm.id
+    JOIN position_eval pe ON pe.position_id = gm.position_before_id
+    WHERE g.owner_id = ?
+      AND mc.category IN ('blunder', 'mistake', 'inaccuracy')
+      AND ((g.owner_color = 'w' AND gm.half_move % 2 = 1) OR (g.owner_color = 'b' AND gm.half_move % 2 = 0))
+  `).bind(player.id).all<MistakeRow>()
+
+  const { results: openingMoves } = await db.prepare(`
+    SELECT gm.game_id, gm.half_move, gm.san
+    FROM game g
+    JOIN game_move gm ON gm.game_id = g.id
+    WHERE g.owner_id = ? AND gm.half_move <= 12
+  `).bind(player.id).all<OpeningMoveRow>()
+
+  const ecoTags = new Map((games || []).map((g) => [g.id, g.eco]))
+  return c.json(aggregateMistakes(gameIds, mistakes || [], openingMoves || [], 8, ecoTags))
+})
+
+// GET /api/games/:id/export — annotated PGN download (?? ? ?! + [%eval] + better move)
+gamesRouter.get('/api/games/:id/export', async (c) => {
+  const player = c.get('player')
+  const id = c.req.param('id')
+  const game = await c.env.DB.prepare('SELECT id, owner_id, pgn FROM game WHERE id = ?')
+    .bind(id)
+    .first<{ id: string; owner_id: string; pgn: string }>()
+  if (!game) {
+    return c.json({ error: 'Партію не знайдено.', field: 'id', reason: 'not_found' }, 404)
+  }
+  if (!(await canAccessGame(c.env.DB, player, game.owner_id))) {
+    logDenial(c.env.DB, player.id, c.req.path, 'unauthorized_export_access')
+    return c.json({ error: 'Партію не знайдено.', field: 'id', reason: 'not_found' }, 404)
+  }
+  const moves = await loadReviewMoves(c.env.DB, id)
+  const pgn = buildAnnotatedPgn(game.pgn, moves)
+  return c.body(pgn, 200, {
+    'Content-Type': 'application/x-chess-pgn; charset=utf-8',
+    'Content-Disposition': `attachment; filename="sct-game-${id.slice(0, 8)}.pgn"`,
+  })
 })
 
 // GET /api/games/:id/status
@@ -714,6 +826,8 @@ gamesRouter.post('/api/games/:id/analyze', async (c) => {
     .first<{ id: string; owner_id: string }>()
 
   if (!game || game.owner_id !== player.id) {
+    // A1-02: a foreign game is denied as 404 but still audited.
+    if (game) logDenial(c.env.DB, player.id, c.req.path, 'unauthorized_reanalysis')
     return c.json({ error: 'Партію не знайдено.', field: 'id', reason: 'not_found' }, 404)
   }
 

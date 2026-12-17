@@ -8,11 +8,14 @@
     "dev:realtime": "wrangler dev --local -c freebuff-realtime/wrangler.jsonc --inspector-port 9234",
     "build": "node scripts/copy-engine.mjs && vite build && node scripts/postbuild.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/sct.test.ts tests/api.test.ts tests/chess-conformance.test.ts tests/puzzle-conformance.test.ts tests/uci.test.ts tests/wasm-mode.test.ts tests/queue.test.ts tests/annotations.test.ts",
-    "test:e2e": "python tests/e2e/help.spec.py && python tests/e2e/puzzle.spec.py && python tests/e2e/trainer.spec.py && python tests/e2e/analysis.spec.py && python tests/e2e/local_engine.spec.py && python tests/e2e/board_annotations.spec.py",
+    "test": "node --test tests/sct.test.ts tests/api.test.ts tests/chess-conformance.test.ts tests/puzzle-conformance.test.ts tests/uci.test.ts tests/wasm-mode.test.ts tests/queue.test.ts tests/annotations.test.ts tests/quick-wins.test.ts tests/opening-tree.test.ts tests/lichess-repertoire.test.ts tests/endgame.test.ts tests/long-game.test.ts tests/pgn-meta.test.ts tests/tactics.test.ts tests/recommender.test.ts tests/masters.test.ts tests/assignments.test.ts tests/bench-q09.test.ts tests/edge-cases.test.ts",
+    "test:e2e": "python tests/e2e/help.spec.py && python tests/e2e/puzzle.spec.py && python tests/e2e/trainer.spec.py && python tests/e2e/analysis.spec.py && python tests/e2e/local_engine.spec.py && python tests/e2e/board_annotations.spec.py && python tests/e2e/quick_wins.spec.py && python tests/e2e/opening_tree.spec.py && python tests/e2e/repertoire.spec.py && python tests/e2e/endgame.spec.py && python tests/e2e/assignments.spec.py",
     "perf": "node scripts/perf-qr01.mjs",
+    "perf:q01": "node scripts/perf-q01.mjs",
     "seed": "node scripts/seed.mjs",
     "bench:engine": "node scripts/bench-engine.mjs --depth 12",
+    "bench:q09": "node scripts/bench-q09-themes.mjs",
+    "bench:q04": "node --test tests/bench-q04.test.ts",
     "stress:imports": "node scripts/stress-imports.mjs"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import { formatUkNumber } from '../lib/format-uk'
 import { useMemo } from 'react'
 import type { Color } from 'chess.js'
 
@@ -18,7 +19,7 @@ export function EvalBar({
     isMate: boolean
   }>(() => {
     if (scoreCp === null || scoreCp === undefined) {
-      return { whitePct: 50, displayLabel: '0.0', isMate: false }
+      return { whitePct: 50, displayLabel: '—', isMate: false }
     }
 
     // Checkmate evaluations (Lichess encodes mate in centipawns around ±10000)
@@ -38,7 +39,7 @@ export function EvalBar({
     const whitePct = Math.max(5, Math.min(95, pct))
 
     const sign = pawns > 0 ? '+' : ''
-    const displayLabel = `${sign}${pawns.toFixed(1)}`
+    const displayLabel = `${sign}${formatUkNumber(pawns, 1)}`
 
     return { whitePct, displayLabel, isMate: false }
   }, [scoreCp])

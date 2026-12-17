@@ -66,7 +66,7 @@ export function EvalChart({
         <span className="eval-chart-title">Графік коливання переваги</span>
         <div className="eval-chart-legend">
           <span className="legend-item"><span className="legend-dot blunder" /> Зівок</span>
-          <span className="legend-item"><span className="legend-dot mistake" /> Промах</span>
+          <span className="legend-item"><span className="legend-dot mistake" /> Помилка</span>
           <span className="legend-item"><span className="legend-dot inaccuracy" /> Неточність</span>
         </div>
       </div>

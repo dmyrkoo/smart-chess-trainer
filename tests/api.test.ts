@@ -4,10 +4,11 @@
  * Drives the exported `app` with real Request/Response objects, real cookies,
  * and a fresh `node:sqlite`-backed D1 per suite. No dev server, no network.
  */
-import { describe, it, before, after, beforeEach } from 'node:test'
+import { describe, it, before, after, beforeEach, afterEach, type TestContext } from 'node:test'
 import { Chess } from 'chess.js'
 import assert from 'node:assert/strict'
-import { app, resetRateLimits } from '../src/worker/index.ts'
+import worker, { app, resetRateLimits, type Env } from '../src/worker/index.ts'
+import { checkRateLimit } from '../src/worker/middleware/rate-limit.ts'
 import { migratePuzzleTable } from '../src/worker/db/schema.ts'
 import { SqliteD1 } from './helpers/d1-sqlite.ts'
 
@@ -42,8 +43,11 @@ class Client {
     cookie = ''
     private readonly env: TestEnv
 
-    constructor(env: TestEnv) {
+    private readonly context: typeof ctx
+
+    constructor(env: TestEnv, context = ctx) {
         this.env = env
+        this.context = context
     }
 
     async request(
@@ -68,7 +72,7 @@ class Client {
             body: rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined,
         })
 
-        const res = await app.fetch(req, this.env as unknown as Record<string, unknown>, ctx)
+        const res = await app.fetch(req, this.env as unknown as Record<string, unknown>, this.context)
         const setCookie = res.headers.get('set-cookie')
         if (setCookie) this.cookie = setCookie.split(';')[0]
         const text = await res.text()
@@ -105,7 +109,25 @@ class Client {
     }
 }
 
+function importClient(t: TestContext) {
+    const env = makeEnv()
+    const pending: Promise<unknown>[] = []
+    t.after(async () => {
+        try { await Promise.all(pending) } finally { env.DB.close() }
+    })
+    return new Client(env, {
+        ...ctx,
+        waitUntil(p) {
+            pending.push(p)
+            return p
+        },
+    })
+}
+
 const SCHOLARS_MATE = '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#'
+// Black misses 2...Bxg4: the only clearly winning answer, so the generator keeps this puzzle
+// (Scholar's Mate is rejected: 3...g6, 3...Qe7 and 3...Qf6 all defend equally).
+const QUEEN_GIFT = '1. e4 d5 2. Qg4 Nf6'
 
 describe('SCT API — auth & session (UC-08)', () => {
     let env: TestEnv
@@ -360,7 +382,7 @@ describe('SCT API — schema (FR-01..FR-15)', () => {
     })
     after(() => env.DB.close())
 
-    it('creates all 9 domain tables', async () => {
+    it('creates all 12 domain tables', async () => {
         const c = new Client(env)
         await c.session() // triggers initialize()
         const rows = env.DB.queryAll<{ name: string }>(
@@ -377,6 +399,9 @@ describe('SCT API — schema (FR-01..FR-15)', () => {
             'puzzle',
             'puzzle_attempt',
             'access_denial_log',
+            'analysis_job',
+            'repertoire_move',
+            'assignment',
         ]) {
             assert.ok(tables.has(expected), `missing table: ${expected}`)
         }
@@ -395,7 +420,7 @@ describe('SCT API — puzzle security (D-01 IDOR, D-10 UCI, answer leak)', () =>
         await owner.session()
         const imported = await owner.request('/api/games/import', {
             method: 'POST',
-            body: { pgn: SCHOLARS_MATE, color: 'b' },
+            body: { pgn: QUEEN_GIFT, color: 'b' },
         })
         const gameId = (imported.body as { id: string }).id
         // Analysis runs on the durable background queue; wait for it like a client would.
@@ -420,9 +445,10 @@ describe('SCT API — puzzle security (D-01 IDOR, D-10 UCI, answer leak)', () =>
         const ownerId = ((await owner.session()).body as { id: string }).id
         const imported = await owner.request('/api/games/import', {
             method: 'POST',
-            body: { pgn: SCHOLARS_MATE, color: 'b' },
+            body: { pgn: QUEEN_GIFT, color: 'b' },
         })
         const gameId = (imported.body as { id: string }).id
+        await owner.waitForComplete(gameId)
         const list = await owner.request(`/api/games/${gameId}/puzzles`)
         const puzzle = (list.body as Array<{ id: string }>)[0]
 
@@ -457,9 +483,10 @@ describe('SCT API — puzzle security (D-01 IDOR, D-10 UCI, answer leak)', () =>
         await owner.session()
         const imported = await owner.request('/api/games/import', {
             method: 'POST',
-            body: { pgn: SCHOLARS_MATE, color: 'b' },
+            body: { pgn: QUEEN_GIFT, color: 'b' },
         })
         const gameId = (imported.body as { id: string }).id
+        await owner.waitForComplete(gameId)
         const list = await owner.request(`/api/games/${gameId}/puzzles`)
         const puzzle = (list.body as Array<{ id: string }>)[0]
 
@@ -473,7 +500,7 @@ describe('SCT API — puzzle security (D-01 IDOR, D-10 UCI, answer leak)', () =>
             method: 'POST',
             body: { answer: 'e2e4', algorithm: 'leitner' },
         })
-        // e2e4 is well-formed but illegal in the Scholar's Mate puzzle position
+        // e2e4 is well-formed but illegal in the puzzle position (Black to move)
         assert.equal(illegal.status, 400)
     })
 
@@ -482,9 +509,10 @@ describe('SCT API — puzzle security (D-01 IDOR, D-10 UCI, answer leak)', () =>
         await owner.session()
         const imported = await owner.request('/api/games/import', {
             method: 'POST',
-            body: { pgn: SCHOLARS_MATE, color: 'b' },
+            body: { pgn: QUEEN_GIFT, color: 'b' },
         })
         const gameId = (imported.body as { id: string }).id
+        await owner.waitForComplete(gameId)
         const list = await owner.request(`/api/games/${gameId}/puzzles`)
         const puzzle = (list.body as Array<{ id: string }>)[0]
 
@@ -557,6 +585,13 @@ describe('SCT API — demo access (D-03)', () => {
             body: { student_id: studentId },
         })
         assert.equal(link.status, 201)
+        assert.equal((link.body as { status: string }).status, 'pending')
+
+        // A1-01: no access until the student confirms the link.
+        const before = await trainer.request(`/api/trainer/students/${studentId}/progress`)
+        assert.equal(before.status, 403)
+        const accept = await student.request(`/api/student/trainers/${trainerIdOf(link.body)}/accept`, { method: 'POST', body: {} })
+        assert.equal(accept.status, 200)
 
         const progress = await trainer.request(`/api/trainer/students/${studentId}/progress`)
         assert.equal(progress.status, 200)
@@ -564,6 +599,20 @@ describe('SCT API — demo access (D-03)', () => {
         assert.equal(p.student_id, studentId)
     })
 })
+
+// A1-01 helpers: the trainer link becomes active only after the student accepts.
+function trainerIdOf(body: unknown): string {
+    return (body as { trainer_id: string }).trainer_id
+}
+
+async function acceptAll(student: Client): Promise<void> {
+    const list = await student.request('/api/student/trainers')
+    const items = (list.body as { items: Array<{ trainer_id: string; status: string }> }).items
+    for (const item of items.filter((x) => x.status === 'pending')) {
+        const res = await student.request(`/api/student/trainers/${item.trainer_id}/accept`, { method: 'POST', body: {} })
+        assert.equal(res.status, 200)
+    }
+}
 
 describe('SCT API — trainer FR-14 (period, dedupe, unlink)', () => {
     let env: TestEnv
@@ -579,9 +628,12 @@ describe('SCT API — trainer FR-14 (period, dedupe, unlink)', () => {
         const studentId = (s.body as { id: string }).id
 
         const trainer = new Client(env)
-        await trainer.request('/api/demo/session', { method: 'POST', body: { role: 'trainer' } })
+        const trainerSession = await trainer.request('/api/demo/session', { method: 'POST', body: { role: 'trainer' } })
 
         await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        const trainerId = (trainerSession.body as { id: string }).id
+        const consent = await student.request('/api/student/trainers/' + trainerId + '/accept', { method: 'POST', body: {} })
+        assert.equal(consent.status, 200)
         await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
 
         const list = await trainer.request('/api/trainer/students')
@@ -599,6 +651,7 @@ describe('SCT API — trainer FR-14 (period, dedupe, unlink)', () => {
         const trainer = new Client(env)
         await trainer.request('/api/demo/session', { method: 'POST', body: { role: 'trainer' } })
         await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        await acceptAll(student)
 
         const del = await trainer.request(`/api/trainer/students/${studentId}`, { method: 'DELETE' })
         assert.equal(del.status, 200)
@@ -620,6 +673,7 @@ describe('SCT API — trainer FR-14 (period, dedupe, unlink)', () => {
         const trainer = new Client(env)
         await trainer.request('/api/demo/session', { method: 'POST', body: { role: 'trainer' } })
         await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        await acceptAll(student)
 
         const from = new Date(Date.now() - 30 * 86400000).toISOString()
         const to = new Date().toISOString()
@@ -632,6 +686,36 @@ describe('SCT API — trainer FR-14 (period, dedupe, unlink)', () => {
         assert.ok(p.games_count >= 1)
     })
 
+    it('counts only the student’s moves in both accuracy windows, including a black start', async () => {
+        resetRateLimits()
+        const student = new Client(env)
+        const trainer = new Client(env)
+        const s = await student.request('/api/demo/session', { method: 'POST', body: { role: 'player' } })
+        const studentId = (s.body as { id: string }).id
+        await trainer.request('/api/demo/session', { method: 'POST', body: { role: 'trainer' } })
+        await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        await acceptAll(student)
+
+        const previous = '[SetUp "1"]\n[FEN "rnbqkbnr/ppp1pppp/8/3p4/4P1Q1/8/PPPP1PPP/RNB1KBNR b KQkq - 1 23"]\n\n23... Nf6 24. Bb5+ *'
+        const current = '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qd1 *'
+        for (const [pgn, color, date] of [[previous, 'b', 1500], [current, 'w', 2500]] as const) {
+            const game = await student.request('/api/games/import', { method: 'POST', body: { pgn, color } })
+            assert.equal(game.status, 201)
+            const { id } = game.body as { id: string }
+            assert.equal((await student.waitForComplete(id)).status, 'complete')
+            env.DB.queryRun('UPDATE game SET created_at = ? WHERE id = ?', date, id)
+            // Isolate the aggregation from engine depth and move classification.
+            env.DB.queryRun(`UPDATE move_classification SET category = CASE
+                WHEN game_move_id IN (SELECT id FROM game_move WHERE half_move IN (6, 7, 46)) THEN 'blunder'
+                ELSE 'good' END WHERE game_move_id IN (SELECT id FROM game_move WHERE game_id = ?)`, id)
+        }
+        const result = await trainer.request(`/api/trainer/students/${studentId}/progress?from=2000&to=3000`)
+        assert.equal(result.status, 200)
+        const progress = result.body as { accuracy_pct: number; improvement_trend: number }
+        assert.equal(progress.accuracy_pct, 75)
+        assert.equal(progress.improvement_trend, 75)
+    })
+
     it('rejects a lone period bound and a reversed range with 400', async () => {
         resetRateLimits()
         const student = new Client(env)
@@ -640,6 +724,7 @@ describe('SCT API — trainer FR-14 (period, dedupe, unlink)', () => {
         const trainer = new Client(env)
         await trainer.request('/api/demo/session', { method: 'POST', body: { role: 'trainer' } })
         await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        await acceptAll(student)
 
         const lone = await trainer.request(`/api/trainer/students/${studentId}/progress?from=2026-01-01`)
         assert.equal(lone.status, 400)
@@ -650,6 +735,93 @@ describe('SCT API — trainer FR-14 (period, dedupe, unlink)', () => {
         )
         assert.equal(reversed.status, 400)
         assert.equal((reversed.body as { reason: string }).reason, 'invalid_period_range')
+    })
+})
+
+describe('SCT API — student confirms trainer link (A1-01)', () => {
+    let env: TestEnv
+    before(() => {
+        env = makeEnv()
+    })
+    after(() => env.DB.close())
+
+    async function pair(role: 'trainer' | 'admin' = 'trainer') {
+        resetRateLimits()
+        const student = new Client(env)
+        const studentId = ((await student.request('/api/demo/session', { method: 'POST', body: { role: 'player' } })).body as { id: string }).id
+        const trainer = new Client(env)
+        const trainerId = ((await trainer.request('/api/demo/session', { method: 'POST', body: { role } })).body as { id: string }).id
+        return { student, studentId, trainer, trainerId }
+    }
+
+    it('keeps a new link pending and shows it to both sides', async () => {
+        const { student, studentId, trainer, trainerId } = await pair()
+        const link = await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        assert.equal((link.body as { status: string }).status, 'pending')
+
+        const mine = await student.request('/api/student/trainers')
+        const items = (mine.body as { items: Array<{ trainer_id: string; status: string }> }).items
+        assert.deepEqual(items.map((x) => [x.trainer_id, x.status]), [[trainerId, 'pending']])
+
+        const list = await trainer.request('/api/trainer/students')
+        const row = (list.body as Array<{ student_id: string; status: string }>).find((x) => x.student_id === studentId)
+        assert.equal(row?.status, 'pending')
+
+        for (const path of [`/api/trainer/students/${studentId}/progress`, `/api/trainer/students/${studentId}/profile`]) {
+            assert.equal((await trainer.request(path)).status, 403, path)
+        }
+    })
+
+    it('declining a request keeps access closed; a new request needs consent again', async () => {
+        const { student, studentId, trainer, trainerId } = await pair()
+        await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        const decline = await student.request(`/api/student/trainers/${trainerId}/decline`, { method: 'POST', body: {} })
+        assert.equal(decline.status, 200)
+        assert.equal((await trainer.request(`/api/trainer/students/${studentId}/progress`)).status, 403)
+        const list = await trainer.request('/api/trainer/students')
+        assert.ok(!(list.body as Array<{ student_id: string }>).some((x) => x.student_id === studentId))
+
+        const again = await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        assert.equal((again.body as { status: string }).status, 'pending')
+        assert.equal((await trainer.request(`/api/trainer/students/${studentId}/progress`)).status, 403)
+    })
+
+    it('lets the student revoke an active link', async () => {
+        const { student, studentId, trainer, trainerId } = await pair()
+        await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        await student.request(`/api/student/trainers/${trainerId}/accept`, { method: 'POST', body: {} })
+        assert.equal((await trainer.request(`/api/trainer/students/${studentId}/progress`)).status, 200)
+
+        // Re-linking an active student keeps it active (no new consent needed).
+        const relink = await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        assert.equal((relink.body as { status: string }).status, 'active')
+
+        assert.equal((await student.request(`/api/student/trainers/${trainerId}/decline`, { method: 'POST', body: {} })).status, 200)
+        assert.equal((await trainer.request(`/api/trainer/students/${studentId}/progress`)).status, 403)
+    })
+
+    it('does not let anyone but the student accept, and 404s on unknown requests', async () => {
+        const { studentId, trainer, trainerId } = await pair()
+        await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+
+        const outsider = new Client(env)
+        await outsider.request('/api/demo/session', { method: 'POST', body: { role: 'player' } })
+        const res = await outsider.request(`/api/student/trainers/${trainerId}/accept`, { method: 'POST', body: {} })
+        assert.equal(res.status, 404)
+        // The trainer cannot accept on the student's behalf either.
+        assert.equal((await trainer.request(`/api/student/trainers/${trainerId}/accept`, { method: 'POST', body: {} })).status, 404)
+        assert.equal((await trainer.request(`/api/trainer/students/${studentId}/progress`)).status, 403)
+    })
+
+    it('rejects a self-link and makes admin links active at once', async () => {
+        const { trainer, trainerId } = await pair()
+        const self = await trainer.request('/api/trainer/students', { method: 'POST', body: { student_id: trainerId } })
+        assert.equal(self.status, 400)
+        assert.equal((self.body as { reason: string }).reason, 'self_link')
+
+        const { studentId, trainer: admin } = await pair('admin')
+        const link = await admin.request('/api/trainer/students', { method: 'POST', body: { student_id: studentId } })
+        assert.equal((link.body as { status: string }).status, 'active')
     })
 })
 
@@ -730,7 +902,7 @@ describe('SCT API — limits & data integrity (D-09, D-11, D-12)', () => {
         await c.session()
         const imported = await c.request('/api/games/import', {
             method: 'POST',
-            body: { pgn: SCHOLARS_MATE, color: 'b' },
+            body: { pgn: QUEEN_GIFT, color: 'b' },
         })
         const gameId = (imported.body as { id: string }).id
         await c.waitForComplete(gameId)
@@ -1042,11 +1214,11 @@ describe('SCT API — PGN setup positions', () => {
         const env = makeEnv()
         t.after(() => env.DB.close())
         const board = new Chess()
-        for (const san of ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5']) board.move(san)
+        for (const san of ['e4', 'd5', 'Qg4']) board.move(san)
         const parts = board.fen().split(' ')
         parts[5] = '23'
         const fen = parts.join(' ')
-        const pgn = `[SetUp "1"]\n[FEN "${fen}"]\n\n23... Nf6 24. Qxf7# 1-0`
+        const pgn = `[SetUp "1"]\n[FEN "${fen}"]\n\n23... Nf6 24. Bb5+ 1-0`
         const owner = new Client(env)
         await owner.session()
         const imported = await owner.request('/api/games/import', { method: 'POST', body: { pgn, color: 'b' } })
@@ -1056,10 +1228,10 @@ describe('SCT API — PGN setup positions', () => {
         const review = await owner.request(`/api/games/${id}/moves`)
         assert.equal(review.status, 200)
         const moves = review.body as Array<{ half_move: number; uci: string; category: string; eval_loss: number }>
-        assert.deepEqual(moves.map(m => [m.half_move, m.uci]), [[46, 'g8f6'], [47, 'h5f7']])
+        assert.deepEqual(moves.map(m => [m.half_move, m.uci]), [[46, 'g8f6'], [47, 'f1b5']])
         assert.equal(moves[0].category, 'blunder')
         assert.ok(moves[0].eval_loss > 200)
-        assert.equal(moves[1].eval_loss, 0)
+        assert.ok(moves[1].eval_loss < 100, `the reply is not an error (loss ${moves[1].eval_loss})`)
         const puzzles = await owner.request(`/api/games/${id}/puzzles`)
         assert.equal(puzzles.status, 200)
         const list = puzzles.body as Array<{ half_move: number; fen: string }>
@@ -1068,6 +1240,27 @@ describe('SCT API — PGN setup positions', () => {
     })
 })
 
+
+it('accepts a private-LAN Origin only for a local dev APP_ORIGIN', async () => {
+    const dev = makeEnv()
+    const prod = makeEnv('https://example.invalid')
+    try {
+        const lan = 'http://192.168.1.23:5184'
+        const ok = await new Client(dev).request('/api/session', { method: 'POST', body: {}, origin: lan })
+        assert.equal(ok.status, 200)
+        const demo = await new Client(dev).request('/api/demo/session', { method: 'POST', body: { role: 'trainer' }, origin: lan })
+        assert.equal(demo.status, 200)
+        for (const origin of ['http://192.168.1.23:8080', 'https://192.168.1.23:5184', 'http://8.8.8.8:5184']) {
+            const res = await new Client(dev).request('/api/session', { method: 'POST', body: {}, origin })
+            assert.equal(res.status, 403, origin)
+        }
+        const deployed = await new Client(prod).request('/api/session', { method: 'POST', body: {}, origin: 'http://192.168.1.23:443' })
+        assert.equal(deployed.status, 403)
+    } finally {
+        dev.DB.close()
+        prod.DB.close()
+    }
+})
 
 it('disables demo identity creation for a non-local application origin', async () => {
     const env = makeEnv('https://example.invalid')
@@ -1196,9 +1389,7 @@ describe('SCT API — boundary & batch validation (Hydrogen 6)', () => {
     })
 
     it('imports a batch of 3 games containing 1 duplicate', async (t) => {
-        const env = makeEnv()
-        t.after(() => env.DB.close())
-        const c = new Client(env)
+        const c = importClient(t)
         await c.session()
         const pgn = '[Event "G1"]\n\n1. e4 e5 *\n\n[Event "G2"]\n\n1. d4 d5 *\n\n[Event "G1"]\n\n1. e4 e5 *'
         const res = await c.request('/api/games/import-batch', {
@@ -1215,9 +1406,7 @@ describe('SCT API — boundary & batch validation (Hydrogen 6)', () => {
 
 describe('SCT API — pagination (P1)', () => {
     it('GET /api/games returns {items, total, limit, offset} envelope', async (t) => {
-        const env = makeEnv()
-        t.after(() => env.DB.close())
-        const c = new Client(env)
+        const c = importClient(t)
         await c.session()
         await c.request('/api/games/import', { method: 'POST', body: { pgn: '1. e4 e5 *', color: 'w' } })
         await c.request('/api/games/import', { method: 'POST', body: { pgn: '1. d4 d5 *', color: 'w' } })
@@ -1604,5 +1793,303 @@ describe('SCT API — DELETE game, puzzle origin/theme filter, admin metrics', (
         const body = res.body as { users: number; games: number; puzzles: number; positions: number; denials: number; eval_sources: unknown[] }
         assert.ok(body.users >= 2)
         assert.ok(Array.isArray(body.eval_sources))
+    })
+})
+
+describe('T1 audit contracts', () => {
+    let env: TestEnv
+    beforeEach(() => { env = makeEnv() })
+    afterEach(() => env.DB.close())
+
+    async function actor(role: 'player' | 'trainer' | 'admin') {
+        const client = new Client(env)
+        const response = await client.request('/api/demo/session', { method: 'POST', body: { role } })
+        assert.equal(response.status, 200)
+        const { id } = response.body as { id: string }
+        assert.ok(id)
+        return { id, client }
+    }
+
+    function link(trainerId: string, studentId: string) {
+        env.DB.queryRun('INSERT INTO trainer_student (trainer_id, student_id, assigned_at, expires_at) VALUES (?, ?, ?, ?)',
+            trainerId, studentId, 0, Date.UTC(2100, 0, 1))
+    }
+
+    function seedGame(ownerId: string) {
+        env.DB.queryRun("INSERT INTO game (id, owner_id, pgn, owner_color, status, move_count, pgn_hash) VALUES (?, ?, ?, 'w', 'complete', 0, ?)",
+            'fixture-game', ownerId, '*', 'fixture-hash')
+        return '/api/games/fixture-game'
+    }
+
+    function logged(userId: string, path: string, reason: string) {
+        const entry = env.DB.queryFirst('SELECT id FROM access_denial_log WHERE user_id = ? AND resource = ? AND reason = ?',
+            userId, path, reason)
+        assert.ok(entry, 'Expected denial for ' + path)
+    }
+
+    it('lets a student read their own progress and logs a denied unrelated reader', async () => {
+        const student = await actor('player')
+        const other = await actor('player')
+        const path = '/api/trainer/students/' + student.id + '/progress'
+        assert.equal((await new Client(env).request(path)).status, 401)
+        const own = await student.client.request(path)
+        assert.equal(own.status, 200)
+        assert.equal((own.body as { student_id: string }).student_id, student.id)
+        assert.equal((await other.client.request(path)).status, 403)
+        logged(other.id, path, 'unauthorized_student_progress_access')
+    })
+
+    for (const path of ['/api/trainer/link', '/api/trainer/students']) {
+        it('checks the trainer role and logs denied writes to ' + path, async () => {
+            const student = await actor('player')
+            const request = { method: 'POST', body: { student_id: student.id } }
+            assert.equal((await new Client(env).request(path, request)).status, 401)
+            assert.equal((await student.client.request(path, request)).status, 403)
+            logged(student.id, path, 'trainer_role_required')
+            assert.deepEqual(env.DB.queryAll('SELECT trainer_id FROM trainer_student'), [])
+        })
+    }
+
+    it('unlinking a student preserves the second trainer’s active link', async () => {
+        const student = await actor('player')
+        const first = await actor('trainer')
+        const second = await actor('trainer')
+        link(first.id, student.id)
+        link(second.id, student.id)
+        const path = '/api/trainer/students/' + student.id
+        assert.equal((await student.client.request(path, { method: 'DELETE' })).status, 403)
+        logged(student.id, path, 'trainer_role_required')
+        assert.equal((await first.client.request(path, { method: 'DELETE' })).status, 200)
+        assert.equal((await first.client.request(path + '/progress')).status, 403)
+        assert.equal((await second.client.request(path + '/progress')).status, 200)
+    })
+
+    for (const [suffix, denial, reason] of [
+        ['', 404, 'unauthorized_game_access'],
+        ['/moves', 404, 'unauthorized_moves_access'],
+        ['/status', 404, 'unauthorized_status_access'],
+        ['/export', 404, 'unauthorized_export_access'],
+        ['/puzzles', 403, 'unauthorized_puzzles_access'],
+    ] as const) {
+        it('checks the active link, admin role and audit log on GET game' + suffix, async () => {
+            const student = await actor('player')
+            const trainer = await actor('trainer')
+            const admin = await actor('admin')
+            const path = seedGame(student.id) + suffix
+            link(trainer.id, student.id)
+            assert.equal((await new Client(env).request(path)).status, 401)
+            assert.equal((await trainer.client.request(path)).status, 200)
+            env.DB.queryRun('UPDATE trainer_student SET expires_at = ? WHERE trainer_id = ?', 1, trainer.id)
+            assert.equal((await trainer.client.request(path)).status, denial)
+            logged(trainer.id, path, reason)
+            assert.equal((await admin.client.request(path)).status, 200)
+        })
+    }
+
+    it('reserves deletion of a student game to the owner and admin', async () => {
+        const student = await actor('player')
+        const trainer = await actor('trainer')
+        const admin = await actor('admin')
+        const path = seedGame(student.id)
+        link(trainer.id, student.id)
+        const del = { method: 'DELETE' }
+        assert.equal((await new Client(env).request(path, del)).status, 401)
+        assert.equal((await trainer.client.request(path, del)).status, 404)
+        logged(trainer.id, path, 'unauthorized_game_delete')
+        assert.equal((await student.client.request(path)).status, 200)
+        assert.equal((await admin.client.request(path, del)).status, 200)
+        assert.equal((await student.client.request(path)).status, 404)
+    })
+
+    it('limits due repertoire moves to their owner, including admin sessions', async () => {
+        const owner = await actor('player')
+        const admin = await actor('admin')
+        const created = await owner.client.request('/api/repertoire', {
+            method: 'POST', body: { color: 'w', line: [], san: 'e4' },
+        })
+        assert.equal(created.status, 201)
+        const path = '/api/repertoire/due'
+        assert.equal((await new Client(env).request(path)).status, 401)
+        const own = await owner.client.request(path)
+        assert.equal(own.status, 200)
+        const items = (own.body as { items: { id: string }[] }).items
+        assert.deepEqual(items.map(item => item.id), [(created.body as { id: string }).id])
+        const other = await admin.client.request(path)
+        assert.equal(other.status, 200)
+        assert.deepEqual(other.body, { items: [] })
+    })
+
+    it('lets the admin manage assignments from two linked trainers and scopes the student inbox', async () => {
+        const student = await actor('player')
+        const other = await actor('player')
+        const admin = await actor('admin')
+        const base = '/api/trainer/students/' + student.id
+        const path = base + '/assignments'
+        const ids: string[] = []
+        for (let i = 0; i < 2; i++) {
+            const trainer = await actor('trainer')
+            link(trainer.id, student.id)
+            const created = await trainer.client.request(path, { method: 'POST', body: { target_count: 2 } })
+            assert.equal(created.status, 201)
+            const id = (created.body as { id: string }).id
+            ids.push(id)
+            const assigned = await trainer.client.request(path)
+            assert.equal(assigned.status, 200)
+            assert.ok((assigned.body as { items: { id: string }[] }).items.some(item => item.id === id))
+        }
+        assert.equal((await new Client(env).request(path)).status, 401)
+        assert.equal((await admin.client.request(base + '/profile')).status, 200)
+        for (const response of [await admin.client.request(path), await student.client.request('/api/assignments')]) {
+            assert.equal(response.status, 200)
+            const { items } = response.body as { items: { id: string }[] }
+            assert.deepEqual(items.map(item => item.id).sort(), [...ids].sort())
+        }
+        const inbox = await other.client.request('/api/assignments')
+        assert.equal(inbox.status, 200)
+        assert.deepEqual(inbox.body, { items: [] })
+        assert.equal((await admin.client.request('/api/trainer/assignments/' + ids[0], { method: 'DELETE' })).status, 200)
+        const after = await student.client.request('/api/assignments')
+        assert.deepEqual((after.body as { items: { id: string }[] }).items.map(item => item.id), [ids[1]])
+    })
+
+    // BUG: A1-04: a numeric FEN currently returns HTTP 500.
+    it('rejects a non-string FEN as a client input error', async () => {
+        const student = await actor('player')
+        const response = await student.client.request('/api/positions/analyze', { method: 'POST', body: { fen: 42 } })
+        assert.equal(response.status, 400)
+    })
+
+    // BUG: A1-05: a fractional LIMIT currently returns HTTP 500.
+    it('handles fractional page size as client input', async () => {
+        const student = await actor('player')
+        const response = await student.client.request('/api/games?limit=1.5')
+        if (response.status === 400) return
+        assert.equal(response.status, 200)
+        assert.ok(Number.isInteger((response.body as { limit: number }).limit))
+    })
+
+    it('retains the first admitted timestamp through the last millisecond of the window', () => {
+        const policy = { max: 2, windowMs: 100 }
+        assert.equal(checkRateLimit('reader', policy, 1000).remaining, 1)
+        assert.equal(checkRateLimit('reader', policy, 1050).remaining, 0)
+        assert.deepEqual(checkRateLimit('reader', policy, 1099), { allowed: false, remaining: 0, retryAfterMs: 1 })
+        assert.deepEqual(checkRateLimit('reader', policy, 1100), { allowed: true, remaining: 0, retryAfterMs: 0 })
+        assert.equal(checkRateLimit('reader', policy, 1101).retryAfterMs, 49)
+    })
+
+    it('accepts exactly 100 bound values in a D1 statement and rejects 101', async () => {
+        const values = Array.from({ length: 100 }, (_, i) => i)
+        const query = env.DB.prepare('SELECT 1 AS found WHERE 99 IN (' + values.map(() => '?').join(',') + ')')
+        assert.equal(await query.bind(...values).first('found'), 1)
+        assert.throws(() => query.bind(...values, 100), /too many SQL variables/)
+    })
+
+
+    for (const resource of ['game reanalysis', 'puzzle queue'] as const) {
+        // A1-02 (fixed): the denied request leaves an audit row.
+        it('records the access denial for ' + resource, async () => {
+            const owner = await actor('player')
+            const reader = await actor('player')
+            const game = resource === 'game reanalysis'
+            const path = game ? seedGame(owner.id) + '/analyze' : '/api/puzzles/due'
+            const result = game
+                ? await reader.client.request(path, { method: 'POST', body: {} })
+                : await reader.client.request(path + '?player_id=' + owner.id)
+            assert.equal(result.status, game ? 404 : 403)
+            assert.equal(env.DB.queryFirst<{ n: number }>(
+                'SELECT COUNT(*) AS n FROM access_denial_log WHERE user_id = ? AND resource = ?',
+                reader.id, path,
+            )?.n, 1)
+        })
+    }
+
+    it('requires student consent and stops sharing progress after revocation', async () => {
+        const student = await actor('player')
+        const trainer = await actor('trainer')
+        const guest = new Client(env)
+        const progress = '/api/trainer/students/' + student.id + '/progress'
+        const requests = '/api/student/trainers'
+        const decision = requests + '/' + trainer.id
+        const post = { method: 'POST', body: {} }
+        const invitation = await trainer.client.request('/api/trainer/link', {
+            method: 'POST', body: { student_id: student.id },
+        })
+        assert.equal(invitation.status, 201)
+        assert.equal((invitation.body as { status: string }).status, 'pending')
+        assert.equal((await guest.request(requests)).status, 401)
+        assert.equal((await guest.request(decision + '/accept', post)).status, 401)
+        const inbox = await student.client.request(requests)
+        assert.equal(inbox.status, 200)
+        const { items } = inbox.body as { items: { trainer_id: string; status: string }[] }
+        assert.deepEqual(items.map(row => [row.trainer_id, row.status]), [[trainer.id, 'pending']])
+        assert.equal((await trainer.client.request(progress)).status, 403)
+        logged(trainer.id, progress, 'unauthorized_student_progress_access')
+        assert.equal((await student.client.request(decision + '/accept', post)).status, 200)
+        assert.equal((await trainer.client.request(progress)).status, 200)
+        assert.equal((await student.client.request(decision + '/decline', post)).status, 200)
+        assert.equal((await trainer.client.request(progress)).status, 403)
+        assert.equal((await student.client.request(decision + '/accept', post)).status, 404)
+    })
+
+    it('keeps game reanalysis owner-only even for an admin', async () => {
+        const owner = await actor('player')
+        const admin = await actor('admin')
+        const path = seedGame(owner.id) + '/analyze'
+        const response = await admin.client.request(path, { method: 'POST', body: {} })
+        assert.equal(response.status, 404)
+        assert.deepEqual(env.DB.queryAll('SELECT game_id FROM analysis_job'), [])
+    })
+
+    it('serves a mocked public opening lookup only after session creation', async (t) => {
+        env.EVAL_MODE = 'live'
+        const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
+            status: 'ok', moves: [{ uci: 'e2e4', san: 'e4', score: 21 }],
+        }))
+        const client = new Client(env)
+        const path = '/api/openings/cloud'
+        assert.equal((await client.request(path)).status, 401)
+        assert.equal(fetch.mock.callCount(), 0)
+        await client.session()
+        const result = await client.request(path)
+        assert.equal(result.status, 200)
+        const data = result.body as { available: boolean; moves: { uci: string }[] }
+        assert.equal(data.available, true)
+        assert.deepEqual(data.moves.map(move => move.uci), ['e2e4'])
+        assert.equal(fetch.mock.callCount(), 1)
+    })
+
+    it('logs a trainer refused admin metrics', async () => {
+        const trainer = await actor('trainer')
+        const path = '/api/admin/metrics'
+        assert.equal((await trainer.client.request(path)).status, 403)
+        logged(trainer.id, path, 'admin_role_required')
+    })
+
+    it('routes Freebuff signin, cancelled callback, guest session and signout through the Worker', async (t) => {
+        const issuer = 'https://identity.example'
+        const bindings = { ...env, FREEBUFF_CLIENT_ID: 'sct-tests', FREEBUFF_ISSUER: issuer }
+        const fetchWorker = (path: string, init?: RequestInit) => worker.fetch(
+            new Request(ORIGIN + '/auth/freebuff/' + path, init), bindings as unknown as Env, ctx as ExecutionContext)
+        const discovery = t.mock.method(globalThis, 'fetch', async (url: string) => {
+            assert.equal(url, issuer + '/.well-known/openid-configuration')
+            return Response.json({ issuer, authorization_endpoint: issuer + '/authorize',
+                token_endpoint: issuer + '/token', jwks_uri: issuer + '/keys' })
+        })
+        const signin = await fetchWorker('signin?returnTo=/games')
+        assert.equal(signin.status, 303)
+        const redirect = new URL(signin.headers.get('location')!)
+        assert.equal(redirect.origin + redirect.pathname, issuer + '/authorize')
+        assert.equal(redirect.searchParams.get('code_challenge_method'), 'S256')
+        const params = new URLSearchParams({ state: redirect.searchParams.get('state')!, iss: issuer, error: 'access_denied' })
+        const cookie = signin.headers.get('set-cookie')!.split(';')[0]
+        const cancelled = await fetchWorker('callback?' + params, { headers: { Cookie: cookie } })
+        assert.equal(cancelled.status, 303)
+        assert.equal(new URL(cancelled.headers.get('location')!, ORIGIN).pathname, '/games')
+        const guest = await fetchWorker('session')
+        assert.equal(guest.status, 200)
+        assert.deepEqual(await guest.json(), { user: null })
+        assert.equal((await fetchWorker('signout', { method: 'POST', headers: { Origin: ORIGIN } })).status, 303)
+        assert.equal((await fetchWorker('signout')).status, 405)
+        assert.equal(discovery.mock.callCount(), 1)
     })
 })

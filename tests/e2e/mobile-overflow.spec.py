@@ -3,7 +3,7 @@ import sys
 from playwright.sync_api import sync_playwright
 from _helpers import BASE, guest_session, import_game, overflow
 
-PANELS = ["Імпорт", "Мої партії", "Аналіз FEN", "Вправи", "Довідка"]
+PANELS = ["Імпорт", "Мої партії", "Дебюти", "Репертуар", "Аналіз FEN", "Вправи", "Довідка"]
 
 
 def run() -> None:

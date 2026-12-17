@@ -11,8 +11,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import { spawn } from 'node:child_process'
 
-const DEFAULT_BIN =
-  'C:\\Users\\dmytr\\Documents\\ChessBase\\stockfish\\stockfish\\stockfish-windows-x86-64-universal.exe'
+const DEFAULT_BIN = './stockfish.exe'
 const STOCKFISH_BIN = process.argv[2] || process.env.STOCKFISH_BIN || DEFAULT_BIN
 const PORT = Number(process.env.PORT || 8765)
 const HOST = process.env.HOST || '127.0.0.1'

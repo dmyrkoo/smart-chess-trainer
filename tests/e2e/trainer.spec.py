@@ -25,10 +25,28 @@ def run() -> None:
         page.get_by_role("heading", name=re.compile("Кабінет тренера")).wait_for(state="visible")
         print("PASS demo trainer opens the trainer cabinet")
 
-        page.get_by_placeholder("Введіть UUID учня...").fill(student_id)
+        page.get_by_placeholder("Введіть ідентифікатор учня…").fill(student_id)
         page.get_by_role("button", name="Додати учня").click()
-        page.get_by_text("успішно прив'язано").wait_for(state="visible")
-        print("PASS trainer links a student")
+        page.get_by_text("Запит надіслано учню").wait_for(state="visible")
+        page.locator(".student-item").filter(has_text=student["name"]).get_by_text("Очікує підтвердження учня").wait_for(state="visible")
+        denied = page.context.request.get(f"{BASE}/api/trainer/students/{student_id}/progress")
+        assert denied.status == 403, denied.status
+        print("PASS trainer request stays pending and gives no access (A1-01)")
+
+        spage = student_context.new_page()
+        spage.on("pageerror", lambda error: errors.append(str(error)))
+        spage.goto(BASE, wait_until="networkidle")
+        spage.get_by_role("button", name="Вправи").first.click()
+        card = spage.get_by_test_id("my-trainers")
+        card.get_by_text(student_id).wait_for(state="visible")
+        card.get_by_role("button", name="Прийняти").click()
+        card.get_by_text("тепер бачить вашу статистику").wait_for(state="visible")
+        card.get_by_role("button", name="Завершити зв’язок").wait_for(state="visible")
+        spage.close()
+        print("PASS student sees own id and accepts the trainer request")
+
+        page.reload(wait_until="networkidle")
+        page.get_by_role("button", name="Прогрес учнів").click()
 
         page.locator(".student-item").filter(has_text=student["name"]).first.click()
         page.get_by_role("heading", name=re.compile("Аналітика учня")).wait_for(state="visible")
@@ -38,12 +56,12 @@ def run() -> None:
         page.get_by_role("button", name="30 днів").click()
         trend = page.get_by_text(re.compile("Динаміка:")).first
         trend.wait_for(state="visible")
-        assert "в.п." in trend.inner_text()
+        assert "відс. пункт." in trend.inner_text()
         print("PASS period preset refreshes the honest trend")
 
         page.on("dialog", lambda dialog: dialog.accept())
-        page.get_by_role("button", name="Відв'язати").click()
-        page.get_by_text("Зв'язок з учнем завершено.").wait_for(state="visible")
+        page.get_by_role("button", name="Відв’язати").click()
+        page.get_by_text("Зв’язок з учнем завершено.").wait_for(state="visible")
         page.get_by_text("У вас ще немає закріплених учнів.").wait_for(state="visible")
         print("PASS unlink removes the active link")
 

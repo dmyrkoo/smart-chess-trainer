@@ -139,7 +139,8 @@ describe('Оцінювання без мережі', () => {
     assert.ok(result.best_move)
     board.move(result.best_move)
     assert.ok(board.isCheckmate())
-    assert.ok(result.score_cp >= 10_000)
+    assert.equal(result.score_cp, 9900)
+    assert.equal(evaluatePosition(board.fen(), 2).score_cp, 10000)
 
     const threatened = new Chess('k7/8/8/8/8/3p4/4Q3/7K w - - 0 1')
     assert.ok(threatened.isAttacked('e2', 'b'))
@@ -148,6 +149,21 @@ describe('Оцінювання без мережі', () => {
     assert.equal(escape.best_move, 'e2d3')
     threatened.move(escape.best_move)
     assert.equal(threatened.moves({ verbose: true }).some(m => m.captured === 'q'), false)
+  })
+
+  it('відрізняє мат за один хід від завершеної партії для обох кольорів', () => {
+    const demo = new Chess()
+    demo.loadPgn('1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 *')
+    const white = evaluatePosition(demo.fen(), 2)
+    assert.equal(white.best_move, 'h5f7')
+    assert.equal(white.score_cp, 9900)
+    const black = new Chess('8/8/8/8/8/6k1/5q2/7K b - - 0 1')
+    const reply = evaluatePosition(black.fen(), 2)
+    assert.equal(reply.score_cp, -9900)
+    assert.ok(reply.best_move)
+    black.move(reply.best_move)
+    assert.ok(black.isCheckmate())
+    assert.equal(evaluatePosition(black.fen(), 2).score_cp, -10000)
   })
 
   it('повторює свіжу оцінку EVAL_MODE=static у двох окремих БД', async () => {

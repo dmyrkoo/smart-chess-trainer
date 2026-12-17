@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { Chess } from 'chess.js'
 import type { Context } from '../types.ts'
 import { hash, normalizeFen, zobristHash } from '../types.ts'
+import { zobrist64 } from '../../shared/zobrist.ts'
 import { evaluatePosition, evaluatePositionAsync } from '../../shared/eval-adapter.ts'
 import { createEngineForRequest } from '../engine/index.ts'
 
@@ -13,11 +14,17 @@ positionsRouter.post('/api/positions/analyze', async (c) => {
     body = await c.req.json()
   } catch {
     return c.json(
-      { error: 'Невалідний JSON у запиті.', field: 'body', reason: 'invalid_json' },
+      { error: 'Некоректний JSON у запиті.', field: 'body', reason: 'invalid_json' },
       400,
     )
   }
 
+  if (!body || typeof body !== 'object') {
+    return c.json({ error: 'Некоректний JSON у запиті.', field: 'body', reason: 'invalid_json' }, 400)
+  }
+  if (body.fen !== undefined && typeof body.fen !== 'string') {
+    return c.json({ error: 'FEN-запис має бути рядком.', field: 'fen', reason: 'invalid_fen_type' }, 400)
+  }
   const rawFen = body.fen?.trim()
   if (!rawFen) {
     return c.json(
@@ -42,7 +49,7 @@ positionsRouter.post('/api/positions/analyze', async (c) => {
   } catch (err) {
     return c.json(
       {
-        error: 'Невалідний FEN запис.',
+        error: 'Некоректний FEN запис.',
         field: 'fen',
         reason: (err as Error).message || 'invalid_fen',
       },
@@ -86,8 +93,8 @@ positionsRouter.post('/api/positions/analyze', async (c) => {
   const now = Date.now()
 
   await c.env.DB.prepare(`
-    INSERT INTO position_eval (position_id, fen_norm, zobrist_hash, eval_cp, best_move, depth, source, status, evaluated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'evaluated', ?)
+    INSERT INTO position_eval (position_id, fen_norm, zobrist_hash, zobrist64, eval_cp, best_move, depth, source, status, evaluated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'evaluated', ?)
     ON CONFLICT(fen_norm) DO UPDATE SET
       eval_cp = excluded.eval_cp,
       best_move = excluded.best_move,
@@ -100,6 +107,7 @@ positionsRouter.post('/api/positions/analyze', async (c) => {
       posId,
       fenNorm,
       zobristHash(fenNorm),
+      zobrist64(fenNorm),
       evalRes.score_cp,
       evalRes.best_move,
       evalRes.depth,
@@ -115,5 +123,6 @@ positionsRouter.post('/api/positions/analyze', async (c) => {
     depth: evalRes.depth,
     cached: false,
     source: evalRes.source,
+    tablebase: evalRes.tablebase,
   })
 })

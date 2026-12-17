@@ -1,10 +1,13 @@
+import { gameForms, pluralUk } from '../lib/format-uk'
 import { useState, useCallback, useRef } from 'react'
-import { Upload, FileUp, Sparkles, AlertCircle, Layers } from 'lucide-react'
+import { Upload, FileUp, AlertCircle, Layers } from 'lucide-react'
 import { splitMultiPgn } from '../../shared/pgn-parser.ts'
 import type { GameSummary } from '../../shared/sct-types.ts'
 import { safeJson } from '../lib/safe-json.ts'
+import { LichessImportCard } from './LichessImportCard'
 
 export interface ImportPanelProps {
+  onOpenGame: (gameId: string) => void
   onImportSuccess: (game: GameSummary) => void
   onBatchSuccess?: (games: GameSummary[]) => void
   onBookImported?: () => void
@@ -53,13 +56,18 @@ const SAMPLE_BOOK = `[Event "Мат у 1: остання горизонталь"
 
 1. e8=Q`
 
-export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }: ImportPanelProps) {
+export function ImportPanel({ onOpenGame, onImportSuccess, onBatchSuccess, onBookImported }: ImportPanelProps) {
   const [mode, setMode] = useState<'games' | 'book'>('games')
   const [pgnText, setPgnText] = useState('')
   const [color, setColor] = useState<'w' | 'b'>('w')
   const [isDragging, setIsDragging] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setMessage] = useState('')
+  const [duplicateId, setDuplicateId] = useState<string>()
+  const setError = (text: string, gameId?: string) => {
+    setMessage(text)
+    setDuplicateId(gameId)
+  }
   const [importNotice, setImportNotice] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -81,11 +89,11 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         if (mode === 'book') {
           setImportNotice(
             count > 1
-              ? `Знайдено ${count} записів. Імпортуємо ті, що містять [SetUp "1"] і [FEN].`
+              ? `У файлі ${pluralUk(count, ['запис', 'записи', 'записів'])}. Імпортуємо ті, що містять [SetUp "1"] і [FEN].`
               : 'Файл завантажено. Перевірте, що він містить [SetUp "1"] і [FEN].',
           )
         } else if (count > 1) {
-          setImportNotice(`Знайдено ${count} партій у файлі. Натисніть «Імпортувати всі» для пакетного завантаження.`)
+          setImportNotice(`У файлі ${pluralUk(count, gameForms)}. Натисніть «Імпортувати всі» для пакетного завантаження.`)
         } else {
           setImportNotice('')
         }
@@ -115,11 +123,19 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pgn: pgnText, color }),
       })
-      const data = await safeJson<GameSummary>(res, 'Помилка імпорту партії.')
+      const data = await safeJson<GameSummary & { reason?: string; game_id?: string }>(res, 'Помилка імпорту партії.')
+      if (res.status === 409 && data.reason === 'duplicate_pgn' && data.game_id) {
+        setError('Цю партію вже було імпортовано раніше.', data.game_id)
+        return
+      }
+      if (res.status === 400 && data.reason !== 'empty_pgn') {
+        setError('Перевірте нотацію та послідовність ходів. Приклад коректного PGN — 1. e4 e5 2. Nf3 Nc6 *')
+        return
+      }
       if (!res.ok) throw new Error(data.error || 'Помилка імпорту партії.')
       onImportSuccess(data)
     } catch (err) {
-      setError((err as Error).message)
+      setError(err instanceof TypeError ? 'Не вдалося імпортувати партію. Перевірте з’єднання.' : (err as Error).message)
     } finally {
       setBusy(false)
     }
@@ -152,7 +168,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
 
   const submitBook = async () => {
     if (!pgnText.trim()) {
-      setError('Введіть або перетягніть PGN книгу вправ.')
+      setError('Введіть PGN-книгу вправ або перетягніть її сюди.')
       return
     }
     setBusy(true)
@@ -171,7 +187,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
       }>(res, 'Не вдалося імпортувати книгу вправ.')
       if (!res.ok) throw new Error(data.error || 'Не вдалося імпортувати книгу вправ.')
       setImportNotice(
-        `Книгу оброблено: додано ${data.imported_count ?? 0} вправ, дублікатів — ${data.duplicates_count ?? 0}, невалідних — ${data.invalid_count ?? 0}.`,
+        `Готово: додано вправ — ${data.imported_count ?? 0}, дублікатів — ${data.duplicates_count ?? 0}, з помилками — ${data.invalid_count ?? 0}.`,
       )
       setPgnText('')
       onBookImported?.()
@@ -190,7 +206,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
           <p className="panel-desc">
             {mode === 'book'
               ? 'Завантажте PGN-книгу, де кожна вправа має [SetUp "1"], [FEN] і ходи-розв’язки в основній лінії.'
-              : 'Завантажуйте окремі партії або багатопартійні PGN книги (Drag-and-Drop, File Picker, Lichess, Chess.com).'}
+              : 'Завантажуйте окремі партії або багатопартійні PGN-книги: перетягніть файл, виберіть його або завантажте з Lichess чи Chess.com.'}
           </p>
         </div>
       </div>
@@ -227,7 +243,16 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
       {error && (
         <div className="alert alert-error" role="alert">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
-          <span>{error}</span>
+          <div>
+            {error}
+            {duplicateId && (
+              <div>
+                <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => onOpenGame(duplicateId)}>
+                  Відкрити розбір
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -262,12 +287,12 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
         />
         <FileUp className="w-10 h-10 dropzone-icon" />
         <div className="dropzone-text">
-          <strong>Перетягніть .pgn файл сюди</strong> або натисніть для вибору з диска
+          <strong>Перетягніть сюди файл .pgn</strong> або натисніть для вибору з диска
         </div>
         <span className="dropzone-hint">
           {mode === 'book'
             ? 'Кожна вправа: [SetUp "1"], [FEN "…"], тема та ходи-розв’язки'
-            : 'Підтримуються одиночні партії та Multi-PGN книги'}
+            : 'Підтримуються окремі партії та багатопартійні PGN-книги'}
         </span>
       </div>
 
@@ -332,7 +357,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               onClick={submitBatch}
             >
               <Layers className="w-4 h-4 mr-2" />
-              {busy ? 'Імпортування…' : `Імпортувати всі (${detectedGames.length} партій)`}
+              {busy ? 'Імпортування…' : `Імпортувати всі (${pluralUk(detectedGames.length, gameForms)})`}
             </button>
           ) : (
             <button
@@ -361,7 +386,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               setImportNotice('')
             }}
           >
-            <Sparkles className="w-3.5 h-3.5 mr-1" /> Книга з 3 вправ
+            Книга з 3 вправ
           </button>
         </div>
       ) : (
@@ -377,7 +402,7 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               setImportNotice('')
             }}
           >
-            <Sparkles className="w-3.5 h-3.5 mr-1" /> Оперна партія (Морфі)
+            Оперна партія (Морфі)
           </button>
           <button
             type="button"
@@ -389,10 +414,12 @@ export function ImportPanel({ onImportSuccess, onBatchSuccess, onBookImported }:
               setImportNotice('')
             }}
           >
-            <Sparkles className="w-3.5 h-3.5 mr-1" /> Безсмертна Каспарова
+            Безсмертна партія Каспарова
           </button>
         </div>
       )}
+
+      {mode === 'games' && <LichessImportCard onImported={() => onBatchSuccess?.([])} />}
     </div>
   )
 }

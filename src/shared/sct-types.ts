@@ -29,12 +29,13 @@ export interface User {
   created_at: number
 }
 
-/** trainer_student — time-bounded training link (UC-07, FR-14) */
+/** trainer_student — time-bounded training link (UC-07, FR-14); the student confirms it (A1-01) */
 export interface TrainerStudent {
   trainer_id: string
   student_id: string
   assigned_at: number
   expires_at: number
+  status: 'pending' | 'active' | 'declined'
 }
 
 /** game — imported PGN with analysis status (UC-01, FR-01/08) */
@@ -69,7 +70,7 @@ export interface PositionEval {
   eval_cp: number | null
   best_move: string | null
   depth: number | null
-  source?: 'lichess' | 'stockfish' | 'minimax' | null
+  source?: 'tablebase' | 'lichess' | 'chessdb' | 'stockfish' | 'minimax' | null
   status: EvalStatus
   evaluated_at: number | null
 }

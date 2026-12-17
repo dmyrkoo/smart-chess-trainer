@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 from _helpers import BASE, demo_session, overflow
 
-PANELS = ["Імпорт", "Мої партії", "Аналіз FEN", "Вправи", "Прогрес учнів", "Аудит безпеки"]
+PANELS = ["Імпорт", "Мої партії", "Дебюти", "Репертуар", "Аналіз FEN", "Вправи", "Прогрес учнів", "Аудит безпеки"]
 AXE_CDN = "https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js"
 
 

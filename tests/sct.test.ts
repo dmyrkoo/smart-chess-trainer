@@ -1,4 +1,4 @@
-import { isLocalDemoHost } from '../src/shared/demo-host.ts'
+import { isLocalDemoHost, isPrivateLanHost, isDemoHost } from '../src/shared/demo-host.ts'
 import { detectEcoOpening } from '../src/shared/eco.ts'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,6 +11,7 @@ import {
   isTacticallySuitable,
   calculateDifficulty,
   generatePuzzleCandidate,
+  checkUniqueSolution,
 } from '../src/shared/puzzle-generator.ts'
 import {
   calculateNextReview,
@@ -50,13 +51,16 @@ describe('Demo Eval Adapter & Classification (UC-03, FR-05/06/07/09)', () => {
     assert.equal(DEMO_ADAPTER, true)
   })
 
-  it('evaluates starting position deterministically', () => {
+  it('evaluates starting position deterministically (100 repeats, QR-03)', () => {
     const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
     const res1 = evaluatePosition(startFen)
-    const res2 = evaluatePosition(startFen)
-    assert.equal(res1.score_cp, res2.score_cp)
-    assert.equal(res1.best_move, res2.best_move)
     assert.equal(res1.depth, 1)
+    // QR-03: 100 repeated evaluations of the same FEN give the identical result.
+    for (let i = 0; i < 100; i++) {
+      const res = evaluatePosition(startFen)
+      assert.equal(res.score_cp, res1.score_cp)
+      assert.equal(res.best_move, res1.best_move)
+    }
   })
 
   it('evaluates material advantage correctly', () => {
@@ -184,12 +188,33 @@ describe('Puzzle generation (UC-04, FR-09)', () => {
   })
 
   it('generates puzzle candidate with correct move and difficulty', () => {
-    const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 1'
-    const candidate = generatePuzzleCandidate('class-1', fen, 'c4f7', 450)
+    // After 1.e4 d5 2.Qg4?? only 2...Bxg4 wins the queen.
+    const fen = 'rnbqkbnr/ppp1pppp/8/3p4/4P1Q1/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2'
+    const candidate = generatePuzzleCandidate('class-1', fen, 'c8g4', 880)
     assert.ok(candidate !== null)
     assert.equal(candidate.classification_id, 'class-1')
-    assert.equal(candidate.correct_move, 'c4f7')
+    assert.equal(candidate.correct_move, 'c8g4')
     assert.equal(candidate.difficulty, 1)
+  })
+
+  it('rejects puzzles without a unique solution', () => {
+    // Bxf7+ is not clearly better than quiet bishop moves at shallow depth.
+    assert.equal(generatePuzzleCandidate('c', 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 1', 'c4f7', 450), null)
+    // Scholar's Mate defence: g6, Qe7 and Qf6 all stop Qxf7#.
+    const scholar = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3'
+    const res = checkUniqueSolution(scholar, 'g7g6')
+    assert.equal(res.unique, false)
+    assert.ok(res.alternative)
+  })
+
+  it('accepts a single mate and rejects a position with two mates', () => {
+    const backRank = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1'
+    assert.equal(checkUniqueSolution(backRank, 'a1a8').unique, true)
+    const twoMates = checkUniqueSolution('6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1', 'a1a8')
+    assert.equal(twoMates.unique, false)
+    assert.equal(twoMates.alternative, 'e1e8')
+    assert.equal(checkUniqueSolution(backRank, 'h2h4').unique, false) // not the winning move
+    assert.equal(checkUniqueSolution(backRank, 'a1a9').unique, false) // not a legal move
   })
 })
 
@@ -420,6 +445,13 @@ it('permits the local demo hostnames only', () => {
   for (const host of ['localhost','127.0.0.1','::1','[::1]']) assert.equal(isLocalDemoHost(host), true)
   for (const host of ['example.com','localhost.example.com','']) assert.equal(isLocalDemoHost(host), false)
 })
+it('recognises private LAN IPv4 hosts only', () => {
+  for (const host of ['10.0.0.5','192.168.1.23','172.16.0.1','172.31.255.254']) assert.equal(isPrivateLanHost(host), true)
+  for (const host of ['8.8.8.8','172.32.0.1','192.169.1.1','192.168.1.256','192.168.1','example.com','127.0.0.1']) assert.equal(isPrivateLanHost(host), false)
+  assert.equal(isDemoHost('192.168.0.10'), true)
+  assert.equal(isDemoHost('localhost'), true)
+  assert.equal(isDemoHost('sct.example.com'), false)
+})
 
 
 describe('Stockfish HTTP/UCI adapter fallback (Task 2)', () => {
@@ -473,7 +505,7 @@ describe('ECO opening detection', () => {
         let call = 0
         globalThis.fetch = (async (input: RequestInfo | URL) => {
             const url = String(input)
-            if (url.includes('lichess.org')) return new Response(null, { status: 404 })
+            if (url.includes('lichess.org') || url.includes('chessdb.cn')) return new Response(null, { status: 404 })
             call++
             const payload = call === 1
                 ? { success: true, evaluation: 0.42, mate: null, bestmove: 'bestmove d2d4 ponder d7d5' }
